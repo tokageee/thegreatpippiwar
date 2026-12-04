@@ -5,6 +5,7 @@
     "length": 1600,
     "enemyCastleHp": 1500,
     "clearXp": 300,
+    "clearCoins": 50,
     "spawns": [
       { "enemyId": "grunt", "startTime": 1, "count": 15, "interval": 3 },
       { "enemyId": "fireling", "startTime": 15, "count": 6, "interval": 8 },
@@ -18,6 +19,7 @@
     "length": 2000,
     "enemyCastleHp": 2500,
     "clearXp": 600,
+    "clearCoins": 100,
     "spawns": [
       { "enemyId": "grunt", "startTime": 1, "count": 20, "interval": 3 },
       { "enemyId": "shade", "startTime": 10, "count": 8, "interval": 9 },
@@ -32,6 +34,7 @@
     "length": 2400,
     "enemyCastleHp": 4000,
     "clearXp": 1000,
+    "clearCoins": 150,
     "spawns": [
       { "enemyId": "gust", "startTime": 2, "count": 60, "interval": 1 },
       { "enemyId": "fireling", "startTime": 8, "count": 15, "interval": 5 },

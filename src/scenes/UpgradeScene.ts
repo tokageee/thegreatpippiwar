@@ -157,7 +157,7 @@ export class UpgradeScene extends Phaser.Scene {
 
   private createUnitCards(): void {
     const { width, height, gap, top, perRow } = UNIT_CARD;
-    const units = ownedUnitIds([...this.gameData.units.keys()]).flatMap(
+    const units = ownedUnitIds([...this.gameData.units.values()]).flatMap(
       (id) => this.gameData.units.get(id) ?? [],
     );
     units.forEach((unit, i) => {
