@@ -3,6 +3,8 @@
 
 ブラウザで遊べる、横一列のレーンで戦うタワーディフェンスゲームです。
 
+**遊ぶ：https://tokageee.github.io/thegreatpippiwar/**
+
 ## 使っている技術
 - [TypeScript](https://www.typescriptlang.org/)
 - [Phaser 3](https://phaser.io/)（2Dゲームフレームワーク）
@@ -31,3 +33,8 @@ index.html            ゲームを表示するページ
 src/main.ts           ゲームの設定と起動
 src/scenes/           画面（シーン）ごとのコード
 ```
+
+## 公開
+`main` ブランチに push（PR をマージ）すると、GitHub Actions が自動でビルドして
+GitHub Pages に公開します。数分で上の URL に反映されます。
+進み具合はリポジトリの「Actions」タブで確認できます。
