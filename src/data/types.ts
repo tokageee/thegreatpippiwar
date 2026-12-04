@@ -31,6 +31,30 @@ export interface CombatantData {
   areaAttack: boolean;
   /** 攻撃が当たったときに確率で付く効果。JSON で省略すると []（効果なし） */
   effects: AttackEffect[];
+  /** 自分の属性（traits.json の id）。JSON で省略すると []（属性なし） */
+  traits: string[];
+  /** 特定の属性の相手との相性。JSON で省略すると []（相性なし） */
+  traitBonuses: TraitBonus[];
+}
+
+/** 属性（traits.json） */
+export interface TraitData {
+  /** ほかのデータから参照するための ID（英数字） */
+  id: string;
+  /** 画面に出す名前 */
+  name: string;
+  /** 画面に出すときの色（"#rrggbb"） */
+  color: string;
+}
+
+/** 特定の属性の相手との相性 */
+export interface TraitBonus {
+  /** 対象の属性。相手がこのどれかを持っていれば当てはまる */
+  traits: string[];
+  /** 相手に与えるダメージの倍率。JSON で省略すると 1 */
+  damageDealt: number;
+  /** 相手から受けるダメージの倍率。JSON で省略すると 1 */
+  damageTaken: number;
 }
 
 /** 特殊能力の種類。ふっとばす／動きを止める／遅くする */
@@ -43,6 +67,8 @@ export interface AttackEffect {
   chance: number;
   /** 効果時間（秒）。freeze と slow で使う。knockback では 0 */
   duration: number;
+  /** 効く相手の属性。空なら誰にでも効く。JSON で省略すると [] */
+  traits: string[];
 }
 
 /** 味方ユニット */
@@ -53,11 +79,8 @@ export interface UnitData extends CombatantData {
   cooldown: number;
 }
 
-/** 敵 */
-export interface EnemyData extends CombatantData {
-  /** 属性（#15 で種類を決める）。なければ空の配列 */
-  traits: string[];
-}
+/** 敵（今のところ共通部分だけ） */
+export type EnemyData = CombatantData;
 
 /** 敵の出現ルール */
 export interface SpawnData {
@@ -123,6 +146,7 @@ export interface WalletLevel {
 /** 読み込んで検証済みのゲームデータ一式 */
 export interface GameData {
   battle: BattleConfig;
+  traits: Map<string, TraitData>;
   units: Map<string, UnitData>;
   enemies: Map<string, EnemyData>;
   stages: Map<string, StageData>;

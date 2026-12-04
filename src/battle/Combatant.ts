@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
-import type { AttackEffect, CombatantData, EffectKind } from '../data/types';
+import type { AttackEffect, CombatantData, EffectKind, TraitData } from '../data/types';
 import { GROUND_Y } from './Battlefield';
 import { directionOf, type Side, type Target } from './Target';
+import { damageRate, hasAnyTrait } from './traits';
 
 export type { Side } from './Target';
 
@@ -44,6 +45,9 @@ const EFFECT_POPUPS: Record<EffectKind, { text: string; color: string }> = {
   slow: { text: 'スロー…', color: '#c4b5fd' },
 };
 
+/** 属性の名前を、HPバーからどれだけ上に出すか（px） */
+const TRAIT_TAG_OFFSET = 18;
+
 type State = 'walk' | 'attack' | 'knockback' | 'dead';
 
 /** 動ける範囲（両方の城の前面のあいだ） */
@@ -65,7 +69,9 @@ export interface MoveBounds {
  *         倒されるときは、それとは別に大きく吹っ飛んでから消える
  * - 特殊能力（effects）：攻撃が当たった相手に確率で効果を付ける。
  *         ふっとばす＝ノックバックさせる、止める＝その場で動きも攻撃の溜めも止まる、
- *         遅くする＝歩き・攻撃のテンポが SLOW_FACTOR 倍になる。城には効かない
+ *         遅くする＝歩き・攻撃のテンポが SLOW_FACTOR 倍になる。城には効かない。
+ *         traits が書いてある効果は、その属性の相手にだけ効く
+ * - 属性の相性（traitBonuses）：相手の属性によって、与えるダメージ・受けるダメージが変わる
  */
 export class Combatant implements Target {
   readonly data: CombatantData;
@@ -90,13 +96,17 @@ export class Combatant implements Target {
   private readonly hpBarBg: Phaser.GameObjects.Rectangle;
   private readonly hpBar: Phaser.GameObjects.Rectangle;
   private readonly label: Phaser.GameObjects.Text;
+  /** 属性の名前（属性がなければ undefined） */
+  private readonly traitTag?: Phaser.GameObjects.Text;
 
+  /** @param traitTable 属性の名前と色を引くための表（traits.json） */
   constructor(
     scene: Phaser.Scene,
     data: CombatantData,
     side: Side,
     x: number,
     bounds: MoveBounds,
+    traitTable: ReadonlyMap<string, TraitData>,
   ) {
     this.scene = scene;
     this.data = data;
@@ -119,6 +129,20 @@ export class Combatant implements Target {
     this.label = scene.add
       .text(x, barY - 2, data.name, { fontSize: '14px', color: '#000000' })
       .setOrigin(0.5, 1);
+
+    // 属性があれば名前の上に出す。色は最初の属性の色
+    const traits = data.traits.flatMap((id) => traitTable.get(id) ?? []);
+    if (traits.length > 0) {
+      this.traitTag = scene.add
+        .text(x, barY - TRAIT_TAG_OFFSET, traits.map((t) => t.name).join('・'), {
+          fontSize: '13px',
+          color: traits[0].color,
+          fontStyle: 'bold',
+          stroke: '#ffffff',
+          strokeThickness: 3,
+        })
+        .setOrigin(0.5, 1);
+    }
   }
 
   get isTargetable(): boolean {
@@ -164,8 +188,13 @@ export class Combatant implements Target {
         const targets = this.targetsInRange(opponents);
         const hits = this.data.areaAttack ? targets : targets.slice(0, 1);
         for (const t of hits) {
-          t.takeDamage(this.data.attack);
-          if (t instanceof Combatant) t.receiveEffects(this.data.effects);
+          if (t instanceof Combatant) {
+            const rate = damageRate(this.data, t.data);
+            t.takeDamage(Math.round(this.data.attack * rate), rate > 1);
+            t.receiveEffects(this.data.effects);
+          } else {
+            t.takeDamage(this.data.attack);
+          }
         }
       }
       // 攻撃間隔が過ぎたら、次の攻撃か、また歩くか
@@ -178,7 +207,8 @@ export class Combatant implements Target {
     this.syncView();
   }
 
-  takeDamage(amount: number): void {
+  /** @param strong 属性の相性で強くなった一撃なら true（数字を目立たせる） */
+  takeDamage(amount: number, strong = false): void {
     if (!this.isTargetable) return;
 
     // 最大HP を (knockbacks + 1) 等分した区切りを、今回のダメージでまたいだらノックバック。
@@ -187,7 +217,7 @@ export class Combatant implements Target {
     const before = Math.floor((this.data.hp - this.hp) / step);
     this.hp = Math.max(0, this.hp - amount);
     const after = Math.floor((this.data.hp - this.hp) / step);
-    this.showDamage(amount);
+    this.showDamage(amount, strong);
 
     if (this.hp <= 0) {
       this.dying = true;
@@ -208,12 +238,18 @@ export class Combatant implements Target {
    * 倒された（または倒されて吹っ飛んでいる）ときは何も起きない
    */
   receiveEffects(effects: readonly AttackEffect[]): void {
+    // 同じ種類の効果が一度に複数発動しても、文字は1回だけ出す
+    const shown = new Set<EffectKind>();
     for (const e of effects) {
       if (this.dying || this.state === 'dead') return;
+      // 属性が指定された効果は、その属性を持っている相手にだけ効く
+      if (e.traits.length > 0 && !hasAnyTrait(this.data.traits, e.traits)) continue;
       if (Math.random() * 100 >= e.chance) continue;
       if (e.kind === 'knockback') this.knockback();
       else if (e.kind === 'freeze') this.freezeLeft = Math.max(this.freezeLeft, e.duration * 1000);
       else this.slowLeft = Math.max(this.slowLeft, e.duration * 1000);
+      if (shown.has(e.kind)) continue;
+      shown.add(e.kind);
       const popup = EFFECT_POPUPS[e.kind];
       this.showPopup(popup.text, popup.color, 24);
     }
@@ -282,6 +318,7 @@ export class Combatant implements Target {
     this.hpBarBg.setPosition(left, barY);
     this.hpBar.setPosition(left, barY);
     this.label.setPosition(this.x, barY - 2);
+    this.traitTag?.setPosition(this.x, barY - TRAIT_TAG_OFFSET);
     this.hpBar.scaleX = this.hp / this.data.hp;
 
     this.body.setFillStyle(this.bodyColor);
@@ -300,16 +337,17 @@ export class Combatant implements Target {
     return COLORS[this.side];
   }
 
-  /** 受けたダメージを数字で一瞬表示する */
-  private showDamage(amount: number): void {
-    this.showPopup(`${amount}`, '#ffffff', 0);
+  /** 受けたダメージを数字で一瞬表示する。相性で強くなった一撃は黄色く大きく */
+  private showDamage(amount: number, strong: boolean): void {
+    if (strong) this.showPopup(`${amount}`, '#fde047', 0, 26);
+    else this.showPopup(`${amount}`, '#ffffff', 0);
   }
 
   /** 頭の上に文字を一瞬表示する。raise は通常の位置からさらに上へずらす量（px） */
-  private showPopup(message: string, color: string, raise: number): void {
+  private showPopup(message: string, color: string, raise: number, fontSize = 18): void {
     const text = this.scene.add
       .text(this.x, GROUND_Y - BODY_HEIGHT - 20 - raise, message, {
-        fontSize: '18px',
+        fontSize: `${fontSize}px`,
         color,
         stroke: '#000000',
         strokeThickness: 3,
@@ -327,5 +365,6 @@ export class Combatant implements Target {
   private die(): void {
     this.state = 'dead';
     for (const o of [this.body, this.hpBarBg, this.hpBar, this.label]) o.destroy();
+    this.traitTag?.destroy();
   }
 }

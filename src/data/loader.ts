@@ -2,6 +2,7 @@ import unitsJson from './units.json';
 import enemiesJson from './enemies.json';
 import stagesJson from './stages.json';
 import battleJson from './battle.json';
+import traitsJson from './traits.json';
 import type {
   AttackEffect,
   BattleConfig,
@@ -11,6 +12,8 @@ import type {
   GameData,
   SpawnData,
   StageData,
+  TraitBonus,
+  TraitData,
   UnitData,
   WalletLevel,
 } from './types';
@@ -76,9 +79,61 @@ function optionalBool(o: Obj, key: string, path: string, fallback: boolean): boo
   return v;
 }
 
+/** 省略できる数値。省略時は fallback */
+function optionalNum(
+  o: Obj,
+  key: string,
+  path: string,
+  fallback: number,
+  opts: { min?: number } = {},
+): number {
+  return o[key] === undefined ? fallback : num(o, key, path, opts);
+}
+
+/** 読み込み済みの属性の ID 一覧。ほかのデータが存在しない属性を書いていないか確かめるのに使う */
+type TraitIds = ReadonlySet<string>;
+
+/**
+ * 属性 ID の配列。省略時は []。traits.json にない ID があればエラー
+ * @param key o の中の項目名
+ */
+function traitList(o: Obj, key: string, path: string, traitIds: TraitIds): string[] {
+  if (o[key] === undefined) return [];
+  return asArray(o[key], `${path}.${key}`).map((t, i) => {
+    const tp = `${path}.${key}[${i}]`;
+    if (typeof t !== 'string') throw new DataError(tp, '文字列である必要があります');
+    if (!traitIds.has(t)) throw new DataError(tp, `"${t}" という属性は traits.json にありません`);
+    return t;
+  });
+}
+
+const COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
+
+function parseTrait(value: unknown, path: string): TraitData {
+  const o = asObject(value, path);
+  const color = str(o, 'color', path);
+  if (!COLOR_PATTERN.test(color)) {
+    throw new DataError(`${path}.color`, `"#rrggbb" の形で書いてください（今の値: "${color}"）`);
+  }
+  return { id: str(o, 'id', path), name: str(o, 'name', path), color };
+}
+
+function parseTraitBonus(value: unknown, path: string, traitIds: TraitIds): TraitBonus {
+  const o = asObject(value, path);
+  const traits = traitList(o, 'traits', path, traitIds);
+  if (traits.length === 0) {
+    throw new DataError(`${path}.traits`, '属性を1つ以上書いてください');
+  }
+  return {
+    traits,
+    damageDealt: optionalNum(o, 'damageDealt', path, 1, { min: 0 }),
+    damageTaken: optionalNum(o, 'damageTaken', path, 1, { min: 0 }),
+  };
+}
+
 const EFFECT_KINDS: readonly EffectKind[] = ['knockback', 'freeze', 'slow'];
 
-function parseEffect(value: unknown, path: string): AttackEffect {
+function parseEffect(value: unknown, path: string, traitIds: TraitIds): AttackEffect {
   const o = asObject(value, path);
   const kind = str(o, 'kind', path);
   if (!(EFFECT_KINDS as readonly string[]).includes(kind)) {
@@ -93,10 +148,15 @@ function parseEffect(value: unknown, path: string): AttackEffect {
   }
   // ふっとばすは一瞬で終わるので効果時間はいらない。止める・遅くするには必要
   const duration = kind === 'knockback' ? 0 : num(o, 'duration', path, { min: 0.1 });
-  return { kind: kind as EffectKind, chance, duration };
+  return {
+    kind: kind as EffectKind,
+    chance,
+    duration,
+    traits: traitList(o, 'traits', path, traitIds),
+  };
 }
 
-function parseCombatant(o: Obj, path: string): CombatantData {
+function parseCombatant(o: Obj, path: string, traitIds: TraitIds): CombatantData {
   const data: CombatantData = {
     id: str(o, 'id', path),
     name: str(o, 'name', path),
@@ -112,7 +172,14 @@ function parseCombatant(o: Obj, path: string): CombatantData {
       o.effects === undefined
         ? []
         : asArray(o.effects, `${path}.effects`).map((e, i) =>
-            parseEffect(e, `${path}.effects[${i}]`),
+            parseEffect(e, `${path}.effects[${i}]`, traitIds),
+          ),
+    traits: traitList(o, 'traits', path, traitIds),
+    traitBonuses:
+      o.traitBonuses === undefined
+        ? []
+        : asArray(o.traitBonuses, `${path}.traitBonuses`).map((b, i) =>
+            parseTraitBonus(b, `${path}.traitBonuses[${i}]`, traitIds),
           ),
   };
   if (data.attackWindup > data.attackInterval) {
@@ -121,24 +188,17 @@ function parseCombatant(o: Obj, path: string): CombatantData {
   return data;
 }
 
-function parseUnit(value: unknown, path: string): UnitData {
+function parseUnit(value: unknown, path: string, traitIds: TraitIds): UnitData {
   const o = asObject(value, path);
   return {
-    ...parseCombatant(o, path),
+    ...parseCombatant(o, path, traitIds),
     cost: num(o, 'cost', path, { min: 0, integer: true }),
     cooldown: num(o, 'cooldown', path, { min: 0 }),
   };
 }
 
-function parseEnemy(value: unknown, path: string): EnemyData {
-  const o = asObject(value, path);
-  const traits = asArray(o.traits, `${path}.traits`).map((t, i) => {
-    if (typeof t !== 'string') {
-      throw new DataError(`${path}.traits[${i}]`, '文字列である必要があります');
-    }
-    return t;
-  });
-  return { ...parseCombatant(o, path), traits };
+function parseEnemy(value: unknown, path: string, traitIds: TraitIds): EnemyData {
+  return parseCombatant(asObject(value, path), path, traitIds);
 }
 
 function parseSpawn(value: unknown, path: string): SpawnData {
@@ -225,12 +285,20 @@ function toMap<T extends { id: string }>(items: T[], file: string): Map<string, 
 /** JSON をすべて読み込んで検証する。おかしなところがあれば DataError を投げる */
 export function loadGameData(): GameData {
   const battle = parseBattle(battleJson, 'battle.json');
+  // 属性を先に読み込み、ユニット・敵が存在しない属性を書いていないか確かめられるようにする
+  const traits = toMap(
+    asArray(traitsJson, 'traits.json').map((t, i) => parseTrait(t, `traits.json[${i}]`)),
+    'traits.json',
+  );
+  const traitIds: TraitIds = new Set(traits.keys());
   const units = toMap(
-    asArray(unitsJson, 'units.json').map((u, i) => parseUnit(u, `units.json[${i}]`)),
+    asArray(unitsJson, 'units.json').map((u, i) => parseUnit(u, `units.json[${i}]`, traitIds)),
     'units.json',
   );
   const enemies = toMap(
-    asArray(enemiesJson, 'enemies.json').map((e, i) => parseEnemy(e, `enemies.json[${i}]`)),
+    asArray(enemiesJson, 'enemies.json').map((e, i) =>
+      parseEnemy(e, `enemies.json[${i}]`, traitIds),
+    ),
     'enemies.json',
   );
   const stages = toMap(
@@ -250,5 +318,5 @@ export function loadGameData(): GameData {
     });
   }
 
-  return { battle, units, enemies, stages };
+  return { battle, traits, units, enemies, stages };
 }
