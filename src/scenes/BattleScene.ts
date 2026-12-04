@@ -272,10 +272,21 @@ export class BattleScene extends Phaser.Scene {
     bg.on('pointerout', () => bg.setFillStyle(0xffffff));
     bg.on('pointerdown', () => this.pause());
 
-    // Esc・P キーで一時停止とつづけるを切り替える
-    const toggle = () => (this.paused ? this.resume() : this.pause());
-    this.input.keyboard?.on('keydown-ESC', toggle);
-    this.input.keyboard?.on('keydown-P', toggle);
+    // Esc・P キーで一時停止とつづけるを切り替える。
+    // Phaser のキーボード機能はキーコードで判断するが、日本語入力（IME）がオンだと
+    // キーコードが 229 になって反応しない。キーの位置を表す event.code なら IME に関係なく使える
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.code !== 'Escape' && event.code !== 'KeyP') return;
+      if (event.repeat || event.isComposing) return;
+      event.preventDefault();
+      if (this.paused) this.resume();
+      else this.pause();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    // シーンを抜けたら（ステージ選択へ・やりなおす）聞くのをやめる
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () =>
+      window.removeEventListener('keydown', onKeyDown),
+    );
   }
 
   /** バトルを止めて、一時停止の表示を出す。勝敗が決まったあとは何もしない */
