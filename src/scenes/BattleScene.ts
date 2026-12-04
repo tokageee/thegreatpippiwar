@@ -6,16 +6,27 @@ import {
   CASTLE_WIDTH,
   GROUND_Y,
 } from '../battle/Battlefield';
+import { Combatant } from '../battle/Combatant';
 import { Wallet } from '../battle/Wallet';
+import {
+  SPAWN_BUTTON_HEIGHT,
+  SPAWN_BUTTON_WIDTH,
+  SpawnButton,
+} from '../ui/SpawnButton';
 import { loadGameData } from '../data/loader';
-import type { GameData, StageData } from '../data/types';
+import type { GameData, StageData, UnitData } from '../data/types';
 
 /** 矢印キーでスクロールする速さ（px/秒） */
 const KEY_SCROLL_SPEED = 800;
+/** 出撃ボタンの最大数 */
+const MAX_LINEUP = 5;
+const BUTTON_GAP = 12;
+/** 出撃ボタンの上端。これより下はボタン置き場なのでドラッグでスクロールしない */
+const BUTTON_TOP = GAME_HEIGHT - SPAWN_BUTTON_HEIGHT - 16;
 
 /**
  * バトル画面。
- * レーンと両端の城、時間で溜まるお金を表示する。
+ * レーンと両端の城、時間で溜まるお金、出撃ボタンを表示する。
  */
 export class BattleScene extends Phaser.Scene {
   private gameData!: GameData;
@@ -25,6 +36,9 @@ export class BattleScene extends Phaser.Scene {
   /** データの読み込みに失敗したときは undefined のまま（update で何もしない） */
   private wallet?: Wallet;
   private moneyText!: Phaser.GameObjects.Text;
+  private spawnButtons: SpawnButton[] = [];
+  /** 戦場にいる味方ユニット */
+  private playerUnits: Combatant[] = [];
 
   constructor() {
     super('BattleScene');
@@ -53,6 +67,7 @@ export class BattleScene extends Phaser.Scene {
     this.drawGround();
     this.drawCastles();
     this.drawHud();
+    this.createSpawnButtons();
     this.setupCamera();
   }
 
@@ -61,6 +76,7 @@ export class BattleScene extends Phaser.Scene {
 
     this.wallet.update(delta);
     this.updateMoneyText();
+    for (const b of this.spawnButtons) b.update(delta, this.wallet.money);
 
     if (this.cursors) {
       const cam = this.cameras.main;
@@ -128,6 +144,32 @@ export class BattleScene extends Phaser.Scene {
     this.updateMoneyText();
   }
 
+  /** 画面下の出撃ボタン。編成画面（#20）ができるまでは units.json の先頭から並べる */
+  private createSpawnButtons(): void {
+    const lineup = [...this.gameData.units.values()].slice(0, MAX_LINEUP);
+    const totalWidth =
+      lineup.length * SPAWN_BUTTON_WIDTH + (lineup.length - 1) * BUTTON_GAP;
+    const left = (GAME_WIDTH - totalWidth) / 2;
+    this.spawnButtons = lineup.map(
+      (unit, i) =>
+        new SpawnButton(
+          this,
+          left + i * (SPAWN_BUTTON_WIDTH + BUTTON_GAP),
+          BUTTON_TOP,
+          unit,
+          (u) => this.spawnPlayerUnit(u),
+        ),
+    );
+  }
+
+  /** お金を払って味方ユニットを自分の城の前に出す。出せたら true */
+  private spawnPlayerUnit(unit: UnitData): boolean {
+    if (!this.wallet?.spend(unit.cost)) return false;
+    const c = new Combatant(this, unit, 'player', this.field.playerCastleFront);
+    this.playerUnits.push(c);
+    return true;
+  }
+
   /** カメラと横スクロール操作（ドラッグ・ホイール・矢印キー） */
   private setupCamera(): void {
     const cam = this.cameras.main;
@@ -137,7 +179,8 @@ export class BattleScene extends Phaser.Scene {
 
     // ドラッグ（マウス・タッチ）
     this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
-      if (!pointer.isDown) return;
+      // ボタン置き場で押し始めたときはスクロールしない
+      if (!pointer.isDown || pointer.downY >= BUTTON_TOP) return;
       cam.scrollX -= pointer.x - pointer.prevPosition.x;
     });
 
