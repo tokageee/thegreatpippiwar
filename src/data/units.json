@@ -29,10 +29,23 @@
     "cooldown": 4
   },
   {
+    "id": "archer",
+    "name": "ゆみ（仮）",
+    "hp": 150,
+    "attack": 70,
+    "range": 180,
+    "speed": 80,
+    "attackInterval": 1.8,
+    "attackWindup": 0.5,
+    "knockbacks": 1,
+    "cost": 250,
+    "cooldown": 7
+  },
+  {
     "id": "sweeper",
     "name": "なぎはらい（仮）",
     "hp": 250,
-    "attack": 45,
+    "attack": 55,
     "range": 110,
     "speed": 100,
     "attackInterval": 1.4,
@@ -50,12 +63,12 @@
     "attack": 15,
     "range": 90,
     "speed": 110,
-    "attackInterval": 1.2,
+    "attackInterval": 1.5,
     "attackWindup": 0.3,
     "knockbacks": 2,
     "effects": [
-      { "kind": "freeze", "chance": 30, "duration": 2 },
-      { "kind": "freeze", "chance": 100, "duration": 3, "traits": ["wind"] }
+      { "kind": "freeze", "chance": 10, "duration": 1 },
+      { "kind": "freeze", "chance": 25, "duration": 1.5, "traits": ["wind"] }
     ],
     "traitBonuses": [{ "traits": ["wind"], "damageTaken": 0.5 }],
     "cost": 120,

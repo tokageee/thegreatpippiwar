@@ -73,10 +73,19 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
 
-    // ステージ選択（#19）ができるまでは、最初のステージで固定
-    const stage = this.gameData.stages.values().next().value;
+    // ステージ選択（#19）ができるまでは、URL の ?stage=<id> で選ぶ。なければ最初のステージ
+    const requested = new URLSearchParams(window.location.search).get('stage');
+    const stage = requested
+      ? this.gameData.stages.get(requested)
+      : this.gameData.stages.values().next().value;
     if (!stage) {
-      this.showError(new Error('stages.json にステージがありません'));
+      this.showError(
+        new Error(
+          requested
+            ? `stages.json に "${requested}" というステージがありません`
+            : 'stages.json にステージがありません',
+        ),
+      );
       return;
     }
     this.stage = stage;
