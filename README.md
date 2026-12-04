@@ -1,1 +1,2 @@
 # thegreatpippiwar
+クマモトアキラが日本を征服する
