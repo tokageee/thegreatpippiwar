@@ -1,20 +1,19 @@
 import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH } from '../config';
-import {
-  Battlefield,
-  CASTLE_HEIGHT,
-  CASTLE_WIDTH,
-  GROUND_Y,
-} from '../battle/Battlefield';
+import { Battlefield, GROUND_Y } from '../battle/Battlefield';
+import { Castle } from '../battle/Castle';
 import { Combatant } from '../battle/Combatant';
+import { EnemySpawner } from '../battle/EnemySpawner';
+import type { Target } from '../battle/Target';
 import { Wallet } from '../battle/Wallet';
 import {
   SPAWN_BUTTON_HEIGHT,
   SPAWN_BUTTON_WIDTH,
   SpawnButton,
 } from '../ui/SpawnButton';
+import { showResultOverlay } from '../ui/ResultOverlay';
 import { loadGameData } from '../data/loader';
-import type { GameData, StageData, UnitData } from '../data/types';
+import type { EnemyData, GameData, StageData, UnitData } from '../data/types';
 
 /** 矢印キーでスクロールする速さ（px/秒） */
 const KEY_SCROLL_SPEED = 800;
@@ -26,7 +25,8 @@ const BUTTON_TOP = GAME_HEIGHT - SPAWN_BUTTON_HEIGHT - 16;
 
 /**
  * バトル画面。
- * レーンと両端の城、時間で溜まるお金、出撃ボタンを表示する。
+ * 出撃ボタンで味方を出し、ステージの出現ルールに従って出てくる敵と戦う。
+ * 敵の城を壊したら勝ち、自分の城を壊されたら負け。
  */
 export class BattleScene extends Phaser.Scene {
   private gameData!: GameData;
@@ -37,14 +37,27 @@ export class BattleScene extends Phaser.Scene {
   private wallet?: Wallet;
   private moneyText!: Phaser.GameObjects.Text;
   private spawnButtons: SpawnButton[] = [];
-  /** 戦場にいる味方ユニット */
+  private playerCastle!: Castle;
+  private enemyCastle!: Castle;
+  /** 戦場にいる味方ユニット・敵 */
   private playerUnits: Combatant[] = [];
+  private enemies: Combatant[] = [];
+  private spawner!: EnemySpawner;
+  /** 勝敗が決まったら true。以後バトルを進めない */
+  private finished = false;
 
   constructor() {
     super('BattleScene');
   }
 
   create(): void {
+    // scene.restart() ではコンストラクタが呼ばれないので、ここで状態を初期化する
+    this.wallet = undefined;
+    this.spawnButtons = [];
+    this.playerUnits = [];
+    this.enemies = [];
+    this.finished = false;
+
     this.cameras.main.setBackgroundColor('#87ceeb');
 
     try {
@@ -65,18 +78,25 @@ export class BattleScene extends Phaser.Scene {
     this.wallet = new Wallet(this.gameData.battle.wallet);
 
     this.drawGround();
-    this.drawCastles();
+    this.createCastles();
+    this.spawner = new EnemySpawner(stage.spawns, this.gameData.enemies, (e) =>
+      this.spawnEnemy(e),
+    );
     this.drawHud();
     this.createSpawnButtons();
     this.setupCamera();
   }
 
   update(_time: number, delta: number): void {
-    if (!this.wallet) return;
+    if (!this.wallet || this.finished) return;
 
     this.wallet.update(delta);
     this.updateMoneyText();
     for (const b of this.spawnButtons) b.update(delta, this.wallet.money);
+
+    this.spawner.update(delta, this.enemyCastle.hpPercent);
+    this.updateCombat(delta);
+    this.checkResult();
 
     if (this.cursors) {
       const cam = this.cameras.main;
@@ -102,22 +122,48 @@ export class BattleScene extends Phaser.Scene {
   }
 
   /** 両端の城 */
-  private drawCastles(): void {
-    this.drawCastle(this.field.enemyCastleCenter, 0x8b0000, '敵の城');
-    this.drawCastle(this.field.playerCastleCenter, 0x1e3a8a, '自分の城');
+  private createCastles(): void {
+    this.enemyCastle = new Castle(
+      this,
+      'enemy',
+      this.field.enemyCastleFront,
+      this.field.enemyCastleCenter,
+      this.stage.enemyCastleHp,
+    );
+    this.playerCastle = new Castle(
+      this,
+      'player',
+      this.field.playerCastleFront,
+      this.field.playerCastleCenter,
+      this.gameData.battle.playerCastleHp,
+    );
   }
 
-  private drawCastle(centerX: number, color: number, label: string): void {
-    this.add
-      .rectangle(centerX, GROUND_Y, CASTLE_WIDTH, CASTLE_HEIGHT, color)
-      .setOrigin(0.5, 1)
-      .setStrokeStyle(4, 0x000000);
-    this.add
-      .text(centerX, GROUND_Y - CASTLE_HEIGHT - 12, label, {
-        fontSize: '22px',
-        color: '#000000',
-      })
-      .setOrigin(0.5, 1);
+  /** 味方と敵を動かし、倒されたものを取り除く */
+  private updateCombat(delta: number): void {
+    // 動かす前の時点の相手一覧を使う（更新の順番で有利不利が出にくいように）
+    const playerTargets: Target[] = [...this.playerUnits, this.playerCastle];
+    const enemyTargets: Target[] = [...this.enemies, this.enemyCastle];
+    for (const u of this.playerUnits) u.update(delta, enemyTargets);
+    for (const e of this.enemies) e.update(delta, playerTargets);
+    this.playerUnits = this.playerUnits.filter((u) => u.isAlive);
+    this.enemies = this.enemies.filter((e) => e.isAlive);
+  }
+
+  /** どちらかの城が壊れたら勝敗を表示する */
+  private checkResult(): void {
+    let result: 'win' | 'lose' | undefined;
+    if (!this.enemyCastle.isAlive) result = 'win';
+    else if (!this.playerCastle.isAlive) result = 'lose';
+    if (!result) return;
+
+    this.finished = true;
+    showResultOverlay(this, result, () => this.scene.restart());
+  }
+
+  /** 敵を敵の城の前に出す */
+  private spawnEnemy(enemy: EnemyData): void {
+    this.enemies.push(new Combatant(this, enemy, 'enemy', this.field.enemyCastleFront));
   }
 
   /** 画面に固定して表示する情報（スクロールしても動かない） */
@@ -179,8 +225,8 @@ export class BattleScene extends Phaser.Scene {
 
     // ドラッグ（マウス・タッチ）
     this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
-      // ボタン置き場で押し始めたときはスクロールしない
-      if (!pointer.isDown || pointer.downY >= BUTTON_TOP) return;
+      // ボタン置き場で押し始めたとき・勝敗が決まったあとはスクロールしない
+      if (!pointer.isDown || pointer.downY >= BUTTON_TOP || this.finished) return;
       cam.scrollX -= pointer.x - pointer.prevPosition.x;
     });
 

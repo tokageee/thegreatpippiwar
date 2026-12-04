@@ -103,12 +103,19 @@ function parseEnemy(value: unknown, path: string): EnemyData {
 
 function parseSpawn(value: unknown, path: string): SpawnData {
   const o = asObject(value, path);
-  return {
+  const spawn: SpawnData = {
     enemyId: str(o, 'enemyId', path),
     startTime: num(o, 'startTime', path, { min: 0 }),
     count: num(o, 'count', path, { min: 1, integer: true }),
     interval: num(o, 'interval', path, { min: 0 }),
   };
+  if (o.castleHpBelow !== undefined) {
+    spawn.castleHpBelow = num(o, 'castleHpBelow', path, { min: 0 });
+    if (spawn.castleHpBelow > 100) {
+      throw new DataError(`${path}.castleHpBelow`, '0〜100（%）で指定してください');
+    }
+  }
+  return spawn;
 }
 
 function parseStage(value: unknown, path: string): StageData {
@@ -136,7 +143,10 @@ function parseBattle(value: unknown, path: string): BattleConfig {
   if (wallet.startMoney > wallet.max) {
     throw new DataError(`${wp}.startMoney`, 'max 以下である必要があります');
   }
-  return { wallet };
+  return {
+    playerCastleHp: num(o, 'playerCastleHp', path, { min: 1 }),
+    wallet,
+  };
 }
 
 /** 配列を id をキーにした Map にする。id が重なっていたらエラー */
