@@ -56,6 +56,8 @@ export interface SpawnData {
 export interface StageData {
   id: string;
   name: string;
+  /** 敵の城と自分の城のあいだの距離（px）。画面幅より長いと横スクロールになる */
+  length: number;
   /** 敵の城のHP */
   enemyCastleHp: number;
   /** 敵の出現ルール */

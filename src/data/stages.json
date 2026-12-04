@@ -2,6 +2,7 @@
   {
     "id": "stage1",
     "name": "はじまりの道（仮）",
+    "length": 1600,
     "enemyCastleHp": 1000,
     "spawns": [
       { "enemyId": "grunt", "startTime": 2, "count": 10, "interval": 5 },
