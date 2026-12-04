@@ -31,6 +31,8 @@ npm run preview # dist/ の中身をローカルで確認する
 ```
 index.html            ゲームを表示するページ
 src/main.ts           ゲームの設定と起動
+src/config.ts         画面サイズなどの共通設定
+src/battle/           バトルの仕組み（舞台の位置関係など）
 src/scenes/           画面（シーン）ごとのコード
 src/data/             ユニット・敵・ステージのデータ（JSON）と読み込み処理
 docs/data.md          データの書き方

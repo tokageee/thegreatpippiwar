@@ -114,6 +114,7 @@ function parseStage(value: unknown, path: string): StageData {
   return {
     id: str(o, 'id', path),
     name: str(o, 'name', path),
+    length: num(o, 'length', path, { min: 400 }),
     enemyCastleHp: num(o, 'enemyCastleHp', path, { min: 1 }),
     spawns: asArray(o.spawns, `${path}.spawns`).map((s, i) =>
       parseSpawn(s, `${path}.spawns[${i}]`),
