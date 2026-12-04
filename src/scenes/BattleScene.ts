@@ -11,6 +11,7 @@ import {
   SPAWN_BUTTON_HEIGHT,
   SPAWN_BUTTON_WIDTH,
   SpawnButton,
+  type SpawnButtonHint,
 } from '../ui/SpawnButton';
 import { showResultOverlay } from '../ui/ResultOverlay';
 import { HUD_BUTTON_WIDTH, HudButton } from '../ui/HudButton';
@@ -173,7 +174,14 @@ export class BattleScene extends Phaser.Scene {
   /** 敵を敵の城の前に出す */
   private spawnEnemy(enemy: EnemyData): void {
     this.enemies.push(
-      new Combatant(this, enemy, 'enemy', this.field.enemyCastleFront, this.moveBounds),
+      new Combatant(
+        this,
+        enemy,
+        'enemy',
+        this.field.enemyCastleFront,
+        this.moveBounds,
+        this.gameData.traits,
+      ),
     );
   }
 
@@ -215,14 +223,36 @@ export class BattleScene extends Phaser.Scene {
           BUTTON_TOP,
           unit,
           (u) => this.spawnPlayerUnit(u),
+          this.strongAgainstHint(unit),
         ),
     );
+  }
+
+  /**
+   * 出撃ボタンに出す「◯◯に強い」。相性（traitBonuses）か、属性限定の特殊能力がある属性を並べる。
+   * なければ undefined
+   */
+  private strongAgainstHint(unit: UnitData): SpawnButtonHint | undefined {
+    const ids = new Set([
+      ...unit.traitBonuses.flatMap((b) => b.traits),
+      ...unit.effects.flatMap((e) => e.traits),
+    ]);
+    const traits = [...ids].flatMap((id) => this.gameData.traits.get(id) ?? []);
+    if (traits.length === 0) return undefined;
+    return { text: `${traits.map((t) => t.name).join('・')}に強い`, color: traits[0].color };
   }
 
   /** お金を払って味方ユニットを自分の城の前に出す。出せたら true */
   private spawnPlayerUnit(unit: UnitData): boolean {
     if (!this.wallet?.spend(unit.cost)) return false;
-    const c = new Combatant(this, unit, 'player', this.field.playerCastleFront, this.moveBounds);
+    const c = new Combatant(
+      this,
+      unit,
+      'player',
+      this.field.playerCastleFront,
+      this.moveBounds,
+      this.gameData.traits,
+    );
     this.playerUnits.push(c);
     return true;
   }

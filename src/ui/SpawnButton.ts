@@ -5,6 +5,13 @@ export const SPAWN_BUTTON_WIDTH = 170;
 export const SPAWN_BUTTON_HEIGHT = 100;
 const GAUGE_HEIGHT = 8;
 
+/** ボタンに小さく出す補足（「◯◯に強い」など） */
+export interface SpawnButtonHint {
+  text: string;
+  /** 文字の色（"#rrggbb"） */
+  color: string;
+}
+
 /**
  * ユニットを出撃させるボタン（画面下に固定）。
  * お金が足りないとき・再生産待ちのときは押せない。
@@ -22,6 +29,7 @@ export class SpawnButton {
   /**
    * @param x, y ボタンの左上（画面上の座標）
    * @param onPress 押されたときに呼ばれる。出撃できたら true を返す
+   * @param hint 名前の下に小さく出す補足（省略可）
    */
   constructor(
     scene: Phaser.Scene,
@@ -29,6 +37,7 @@ export class SpawnButton {
     y: number,
     unit: UnitData,
     onPress: (unit: UnitData) => boolean,
+    hint?: SpawnButtonHint,
   ) {
     this.unit = unit;
 
@@ -38,13 +47,13 @@ export class SpawnButton {
       .setStrokeStyle(3, 0x000000)
       .setInteractive({ useHandCursor: true });
     const name = scene.add
-      .text(x + SPAWN_BUTTON_WIDTH / 2, y + 28, unit.name, {
+      .text(x + SPAWN_BUTTON_WIDTH / 2, y + 24, unit.name, {
         fontSize: '20px',
         color: '#000000',
       })
       .setOrigin(0.5);
     const cost = scene.add
-      .text(x + SPAWN_BUTTON_WIDTH / 2, y + 64, `${unit.cost}`, {
+      .text(x + SPAWN_BUTTON_WIDTH / 2, y + 72, `${unit.cost}`, {
         fontSize: '24px',
         color: '#b45309',
         fontStyle: 'bold',
@@ -57,6 +66,17 @@ export class SpawnButton {
       .setVisible(false);
 
     this.parts = [this.bg, name, cost, this.gauge];
+    if (hint) {
+      this.parts.push(
+        scene.add
+          .text(x + SPAWN_BUTTON_WIDTH / 2, y + 48, hint.text, {
+            fontSize: '13px',
+            color: hint.color,
+            fontStyle: 'bold',
+          })
+          .setOrigin(0.5),
+      );
+    }
     for (const p of this.parts) p.setScrollFactor(0);
 
     this.bg.on('pointerdown', () => {

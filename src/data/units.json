@@ -9,6 +9,7 @@
     "attackInterval": 0.9,
     "attackWindup": 0.2,
     "knockbacks": 3,
+    "traitBonuses": [{ "traits": ["fire"], "damageDealt": 1.5, "damageTaken": 0.4 }],
     "cost": 50,
     "cooldown": 1.5
   },
@@ -23,6 +24,7 @@
     "attackWindup": 0.3,
     "knockbacks": 2,
     "effects": [{ "kind": "knockback", "chance": 25 }],
+    "traitBonuses": [{ "traits": ["dark"], "damageDealt": 2, "damageTaken": 0.5 }],
     "cost": 150,
     "cooldown": 4
   },
@@ -51,7 +53,11 @@
     "attackInterval": 1.2,
     "attackWindup": 0.3,
     "knockbacks": 2,
-    "effects": [{ "kind": "freeze", "chance": 50, "duration": 2 }],
+    "effects": [
+      { "kind": "freeze", "chance": 30, "duration": 2 },
+      { "kind": "freeze", "chance": 100, "duration": 3, "traits": ["wind"] }
+    ],
+    "traitBonuses": [{ "traits": ["wind"], "damageTaken": 0.5 }],
     "cost": 120,
     "cooldown": 4
   }
