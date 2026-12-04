@@ -1,0 +1,70 @@
+/**
+ * ゲームデータの型。中身は src/data/*.json に書く。
+ * 単位：距離・射程は px、速度は px/秒、時間は秒。
+ * 項目の説明は docs/data.md を参照。
+ */
+
+/** 味方ユニット・敵に共通する戦闘の能力 */
+export interface CombatantData {
+  /** ほかのデータから参照するための ID（英数字） */
+  id: string;
+  /** 画面に出す名前 */
+  name: string;
+  /** 最大HP */
+  hp: number;
+  /** 1回の攻撃で与えるダメージ */
+  attack: number;
+  /** 射程（px）。相手がこの距離に入ったら止まって攻撃する */
+  range: number;
+  /** 移動速度（px/秒） */
+  speed: number;
+  /** 攻撃の間隔（秒）。攻撃を始めてから次の攻撃を始めるまで */
+  attackInterval: number;
+  /** 攻撃の溜め時間（秒）。攻撃を始めてからダメージが入るまで */
+  attackWindup: number;
+  /** ノックバック回数。倒されるまでに何回後ろへ吹っ飛ぶか（1以上） */
+  knockbacks: number;
+}
+
+/** 味方ユニット */
+export interface UnitData extends CombatantData {
+  /** 出撃に必要なお金 */
+  cost: number;
+  /** 再生産時間（秒）。出撃してから次に出せるまで */
+  cooldown: number;
+}
+
+/** 敵 */
+export interface EnemyData extends CombatantData {
+  /** 属性（#15 で種類を決める）。なければ空の配列 */
+  traits: string[];
+}
+
+/** 敵の出現ルール */
+export interface SpawnData {
+  /** 出てくる敵の ID（enemies.json の id） */
+  enemyId: string;
+  /** バトル開始から何秒後に最初の1体が出るか */
+  startTime: number;
+  /** 何体出すか */
+  count: number;
+  /** 何秒おきに出すか（count が 1 なら使わない） */
+  interval: number;
+}
+
+/** ステージ */
+export interface StageData {
+  id: string;
+  name: string;
+  /** 敵の城のHP */
+  enemyCastleHp: number;
+  /** 敵の出現ルール */
+  spawns: SpawnData[];
+}
+
+/** 読み込んで検証済みのゲームデータ一式 */
+export interface GameData {
+  units: Map<string, UnitData>;
+  enemies: Map<string, EnemyData>;
+  stages: Map<string, StageData>;
+}

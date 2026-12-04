@@ -1,0 +1,28 @@
+[
+  {
+    "id": "wall",
+    "name": "かべ（仮）",
+    "hp": 300,
+    "attack": 8,
+    "range": 60,
+    "speed": 40,
+    "attackInterval": 1.2,
+    "attackWindup": 0.3,
+    "knockbacks": 3,
+    "cost": 50,
+    "cooldown": 2
+  },
+  {
+    "id": "fighter",
+    "name": "せんし（仮）",
+    "hp": 200,
+    "attack": 40,
+    "range": 80,
+    "speed": 50,
+    "attackInterval": 1.5,
+    "attackWindup": 0.5,
+    "knockbacks": 2,
+    "cost": 150,
+    "cooldown": 6
+  }
+]
