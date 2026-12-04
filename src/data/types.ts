@@ -79,8 +79,11 @@ export interface UnitData extends CombatantData {
   cooldown: number;
 }
 
-/** 敵（今のところ共通部分だけ） */
-export type EnemyData = CombatantData;
+/** 敵 */
+export interface EnemyData extends CombatantData {
+  /** 倒したときにもらえるお金 */
+  reward: number;
+}
 
 /** 敵の出現ルール */
 export interface SpawnData {

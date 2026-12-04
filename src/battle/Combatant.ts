@@ -96,6 +96,9 @@ export class Combatant implements Target {
   private readonly hpBarBg: Phaser.GameObjects.Rectangle;
   private readonly hpBar: Phaser.GameObjects.Rectangle;
   private readonly label: Phaser.GameObjects.Text;
+  /** 倒された瞬間（HPが0になったとき）に1回だけ呼ばれる。吹っ飛んで消えるより前 */
+  onDefeated?: () => void;
+
   /** 属性の名前（属性がなければ undefined） */
   private readonly traitTag?: Phaser.GameObjects.Text;
 
@@ -222,6 +225,7 @@ export class Combatant implements Target {
     if (this.hp <= 0) {
       this.dying = true;
       this.knockback();
+      this.onDefeated?.();
     } else if (after > before) {
       this.knockback();
     }

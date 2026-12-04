@@ -214,18 +214,43 @@ export class BattleScene extends Phaser.Scene {
     return { label: 'ステージ選択へ', onPress: () => this.scene.start('StageSelectScene') };
   }
 
-  /** 敵を敵の城の前に出す */
+  /** 敵を敵の城の前に出す。倒したらお金（reward）がもらえる */
   private spawnEnemy(enemy: EnemyData): void {
-    this.enemies.push(
-      new Combatant(
-        this,
-        enemy,
-        'enemy',
-        this.field.enemyCastleFront,
-        this.moveBounds,
-        this.gameData.traits,
-      ),
+    const c = new Combatant(
+      this,
+      enemy,
+      'enemy',
+      this.field.enemyCastleFront,
+      this.moveBounds,
+      this.gameData.traits,
     );
+    c.onDefeated = () => {
+      if (enemy.reward <= 0) return;
+      this.wallet?.earn(enemy.reward);
+      this.showReward(c.x, enemy.reward);
+    };
+    this.enemies.push(c);
+  }
+
+  /** 敵を倒してもらったお金を、その場所に金色で浮かび上がらせる */
+  private showReward(x: number, amount: number): void {
+    const text = this.add
+      .text(x, GROUND_Y - 110, `+${amount}`, {
+        fontSize: '24px',
+        color: '#ffd700',
+        fontStyle: 'bold',
+        stroke: '#000000',
+        strokeThickness: 4,
+      })
+      .setOrigin(0.5, 1);
+    this.tweens.add({
+      targets: text,
+      y: text.y - 50,
+      alpha: 0,
+      duration: 900,
+      ease: 'Cubic.easeOut',
+      onComplete: () => text.destroy(),
+    });
   }
 
   /** 画面に固定して表示する情報（スクロールしても動かない） */

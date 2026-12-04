@@ -198,7 +198,11 @@ function parseUnit(value: unknown, path: string, traitIds: TraitIds): UnitData {
 }
 
 function parseEnemy(value: unknown, path: string, traitIds: TraitIds): EnemyData {
-  return parseCombatant(asObject(value, path), path, traitIds);
+  const o = asObject(value, path);
+  return {
+    ...parseCombatant(o, path, traitIds),
+    reward: num(o, 'reward', path, { min: 0, integer: true }),
+  };
 }
 
 function parseSpawn(value: unknown, path: string): SpawnData {
