@@ -1,8 +1,11 @@
 import Phaser from 'phaser';
+import { fitText } from './fitText';
 
 export const HUD_BUTTON_WIDTH = 160;
 export const HUD_BUTTON_HEIGHT = 100;
 const GAUGE_HEIGHT = 10;
+/** ボタンの中の文字が使える横幅（左右に余白を残す） */
+const TEXT_WIDTH = HUD_BUTTON_WIDTH - 16;
 
 /**
  * 画面に固定された、押せる／押せないが切り替わる四角いボタン。
@@ -55,8 +58,9 @@ export class HudButton {
    */
   set(title: string, sub: string, enabled: boolean, gauge?: number): void {
     this.enabled = enabled;
-    this.title.setText(title);
-    this.sub.setText(sub);
+    // 毎フレーム呼ばれるので、文字が変わったときだけ収め直す
+    if (this.title.text !== title) fitText(this.title.setText(title), TEXT_WIDTH);
+    if (this.sub.text !== sub) fitText(this.sub.setText(sub), TEXT_WIDTH);
     this.bg.setFillStyle(enabled ? this.baseColor : 0x9ca3af);
     for (const p of [this.bg, this.title, this.sub]) p.setAlpha(enabled ? 1 : 0.6);
     this.gauge.setVisible(gauge !== undefined);

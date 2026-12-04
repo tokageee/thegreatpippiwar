@@ -1,9 +1,12 @@
 import Phaser from 'phaser';
 import type { UnitData } from '../data/types';
+import { fitText } from './fitText';
 
 export const SPAWN_BUTTON_WIDTH = 170;
 export const SPAWN_BUTTON_HEIGHT = 100;
 const GAUGE_HEIGHT = 8;
+/** ボタンの中の文字が使える横幅（左右に余白を残す） */
+const TEXT_WIDTH = SPAWN_BUTTON_WIDTH - 16;
 
 /** ボタンに小さく出す補足（「◯◯に強い」など） */
 export interface SpawnButtonHint {
@@ -65,17 +68,19 @@ export class SpawnButton {
       .setOrigin(0, 0)
       .setVisible(false);
 
+    fitText(name, TEXT_WIDTH);
+    fitText(cost, TEXT_WIDTH);
     this.parts = [this.bg, name, cost, this.gauge];
     if (hint) {
-      this.parts.push(
-        scene.add
-          .text(x + SPAWN_BUTTON_WIDTH / 2, y + 48, hint.text, {
-            fontSize: '13px',
-            color: hint.color,
-            fontStyle: 'bold',
-          })
-          .setOrigin(0.5),
-      );
+      const hintText = scene.add
+        .text(x + SPAWN_BUTTON_WIDTH / 2, y + 48, hint.text, {
+          fontSize: '13px',
+          color: hint.color,
+          fontStyle: 'bold',
+        })
+        .setOrigin(0.5);
+      fitText(hintText, TEXT_WIDTH);
+      this.parts.push(hintText);
     }
     for (const p of this.parts) p.setScrollFactor(0);
 
