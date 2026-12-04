@@ -61,6 +61,7 @@ export class StageSelectScene extends Phaser.Scene {
     // 画面下に「編成」「強化」、右上に経験値
     this.menuButton(GAME_WIDTH / 2 - 160, '編成', 'FormationScene');
     this.menuButton(GAME_WIDTH / 2 + 160, '強化', 'UpgradeScene');
+    this.settingsButton();
     this.add
       .text(GAME_WIDTH - 16, 16, `経験値 ${getXp()}`, {
         fontSize: '26px',
@@ -69,6 +70,20 @@ export class StageSelectScene extends Phaser.Scene {
       })
       .setOrigin(1, 0)
       .setPadding(8);
+  }
+
+  /** 左上の小さな「設定」ボタン */
+  private settingsButton(): void {
+    const bg = this.add
+      .rectangle(16, 16, 120, 48, 0xffffff)
+      .setOrigin(0, 0)
+      .setStrokeStyle(3, 0x000000)
+      .setInteractive({ useHandCursor: true });
+    fitText(
+      this.add.text(16 + 60, 16 + 24, '設定', { fontSize: '22px', color: '#000000' }).setOrigin(0.5),
+      104,
+    );
+    bg.on('pointerdown', () => this.scene.start('SettingsScene'));
   }
 
   /** 画面下のボタン。押すと sceneKey の画面へ */

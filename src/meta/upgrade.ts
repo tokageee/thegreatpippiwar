@@ -5,10 +5,11 @@ import type {
   UnitData,
   UnitLevelConfig,
 } from '../data/types';
+import { notifyChange } from './changes';
 
 /**
  * 経験値と、ユニット・強化項目（大砲・財布など）のレベル。
- * 今はメモリ上だけに持つので、ページを読み込み直すと最初に戻る（保存は #22 で付ける）。
+ * 変わるたびに notifyChange() で知らせ、save.ts がブラウザに保存する。
  */
 
 /** 持っている経験値 */
@@ -25,6 +26,7 @@ export function getXp(): number {
 /** 経験値を受け取る（ステージクリアなど） */
 export function addXp(amount: number): void {
   xp += amount;
+  notifyChange();
 }
 
 export function getLevel(unitId: string): number {
@@ -69,7 +71,36 @@ function payAndLevelUp<K>(map: Map<K, number>, key: K, cost: LevelCost): boolean
   if (price === undefined || xp < price) return false;
   xp -= price;
   map.set(key, level + 1);
+  notifyChange();
   return true;
+}
+
+/** セーブ用：経験値とレベル（Lv.1 のものは入れない） */
+export function exportUpgrades(): {
+  xp: number;
+  unitLevels: Record<string, number>;
+  powerUpLevels: Partial<Record<PowerUpId, number>>;
+} {
+  return {
+    xp,
+    unitLevels: Object.fromEntries(levels),
+    powerUpLevels: Object.fromEntries(powerUpLevels),
+  };
+}
+
+/** セーブから戻す */
+export function importUpgrades(data: {
+  xp: number;
+  unitLevels: Record<string, number>;
+  powerUpLevels: Partial<Record<PowerUpId, number>>;
+}): void {
+  xp = data.xp;
+  levels.clear();
+  for (const [id, level] of Object.entries(data.unitLevels)) levels.set(id, level);
+  powerUpLevels.clear();
+  for (const [id, level] of Object.entries(data.powerUpLevels)) {
+    if (level !== undefined) powerUpLevels.set(id as PowerUpId, level);
+  }
 }
 
 /** レベルで HP・攻撃力が何倍になるか */
