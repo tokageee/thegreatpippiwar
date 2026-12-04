@@ -22,7 +22,10 @@ export interface CombatantData {
   attackInterval: number;
   /** 攻撃の溜め時間（秒）。攻撃を始めてからダメージが入るまで */
   attackWindup: number;
-  /** ノックバック回数。倒されるまでに何回後ろへ吹っ飛ぶか（1以上） */
+  /**
+   * ノックバック回数。生きているあいだに何回後ろへ吹っ飛ぶか（1以上）。
+   * 倒されたときの吹っ飛びはこれとは別に必ず起きる
+   */
   knockbacks: number;
   /** 範囲攻撃なら true（射程内の相手全員に当たる）。JSON で省略すると false（単体攻撃） */
   areaAttack: boolean;
