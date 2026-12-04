@@ -7,6 +7,8 @@ import { getXp } from '../meta/upgrade';
 import { fitText } from '../ui/fitText';
 import { showError } from '../ui/showError';
 import type { BattleSceneData } from './BattleScene';
+import type { HowToPlaySceneData } from './HowToPlayScene';
+import { hasSeenHowToPlay } from '../meta/tutorial';
 
 const CARD_WIDTH = 380;
 /** カードの中の文字の左右の余白（px）。文字がこれより広がるときは縮めて収める */
@@ -61,7 +63,7 @@ export class StageSelectScene extends Phaser.Scene {
     // 画面下に「編成」「強化」、右上に経験値
     this.menuButton(GAME_WIDTH / 2 - 160, '編成', 'FormationScene');
     this.menuButton(GAME_WIDTH / 2 + 160, '強化', 'UpgradeScene');
-    this.settingsButton();
+    this.backToTitleButton();
     this.add
       .text(GAME_WIDTH - 16, 16, `経験値 ${getXp()}`, {
         fontSize: '26px',
@@ -72,18 +74,18 @@ export class StageSelectScene extends Phaser.Scene {
       .setPadding(8);
   }
 
-  /** 左上の小さな「設定」ボタン */
-  private settingsButton(): void {
+  /** 左上の小さな「タイトルへ」ボタン（設定はタイトルから開く） */
+  private backToTitleButton(): void {
     const bg = this.add
-      .rectangle(16, 16, 120, 48, 0xffffff)
+      .rectangle(16, 16, 150, 48, 0xffffff)
       .setOrigin(0, 0)
       .setStrokeStyle(3, 0x000000)
       .setInteractive({ useHandCursor: true });
     fitText(
-      this.add.text(16 + 60, 16 + 24, '設定', { fontSize: '22px', color: '#000000' }).setOrigin(0.5),
-      104,
+      this.add.text(16 + 75, 16 + 24, 'タイトルへ', { fontSize: '22px', color: '#000000' }).setOrigin(0.5),
+      134,
     );
-    bg.on('pointerdown', () => this.scene.start('SettingsScene'));
+    bg.on('pointerdown', () => this.scene.start('TitleScene'));
   }
 
   /** 画面下のボタン。押すと sceneKey の画面へ */
@@ -158,6 +160,12 @@ export class StageSelectScene extends Phaser.Scene {
     card.on('pointerover', () => card.setFillStyle(CARD_COLORS.hover));
     card.on('pointerout', () => card.setFillStyle(CARD_COLORS.open));
     card.on('pointerdown', () => {
+      // 初めてステージを始めるときは、バトルの前に遊び方を出す
+      if (!hasSeenHowToPlay()) {
+        const data: HowToPlaySceneData = { stageId: stage.id };
+        this.scene.start('HowToPlayScene', data);
+        return;
+      }
       const data: BattleSceneData = { stageId: stage.id };
       this.scene.start('BattleScene', data);
     });

@@ -2,6 +2,7 @@ import { POWER_UP_IDS, type PowerUpId } from '../data/types';
 import { onChange } from './changes';
 import { exportLineup, importLineup } from './lineup';
 import { exportCleared, importCleared } from './progress';
+import { exportTutorial, importTutorial } from './tutorial';
 import { exportUpgrades, importUpgrades } from './upgrade';
 
 /**
@@ -36,6 +37,8 @@ interface SaveData {
   owned: string[] | null;
   /** 編成しているユニットの ID。null ならまだ決めていない */
   lineup: string[] | null;
+  /** 遊び方を読んだか（#23 で追加。なければ false） */
+  seenHowToPlay: boolean;
 }
 
 /** 起動時に1回呼ぶ。保存されていた進み具合を読み込み、以後は変わるたびに自動で保存する */
@@ -45,6 +48,7 @@ export function startSaving(): void {
     importCleared(data.cleared);
     importUpgrades(data);
     importLineup(data);
+    importTutorial(data);
   }
   onChange(writeSave);
 }
@@ -64,6 +68,7 @@ function writeSave(): void {
     cleared: exportCleared(),
     ...exportUpgrades(),
     ...exportLineup(),
+    ...exportTutorial(),
   };
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify(data));
@@ -119,6 +124,8 @@ function migrate(raw: unknown): SaveData {
     ),
     owned: o.owned === null ? null : stringArray(o.owned, 'owned'),
     lineup: o.lineup === null ? null : stringArray(o.lineup, 'lineup'),
+    // 項目を足しただけなので version は上げず、古いセーブ（項目なし）は「まだ読んでいない」にする
+    seenHowToPlay: o.seenHowToPlay === true,
   };
 }
 
