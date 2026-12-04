@@ -4,6 +4,7 @@ import { loadGameData } from '../data/loader';
 import type { StageData } from '../data/types';
 import { isCleared, isUnlocked } from '../meta/progress';
 import { getXp } from '../meta/upgrade';
+import { getCoins } from '../meta/gacha';
 import { fitText } from '../ui/fitText';
 import { showError } from '../ui/showError';
 import type { BattleSceneData } from './BattleScene';
@@ -39,8 +40,11 @@ export class StageSelectScene extends Phaser.Scene {
     this.cameras.main.setBackgroundColor('#87ceeb');
 
     let stages: StageData[];
+    let currencyName: string;
     try {
-      stages = [...loadGameData().stages.values()];
+      const gameData = loadGameData();
+      stages = [...gameData.stages.values()];
+      currencyName = gameData.gacha.currencyName;
     } catch (e) {
       showError(this, e);
       return;
@@ -61,14 +65,16 @@ export class StageSelectScene extends Phaser.Scene {
       this.createCard(stage, i, stages.length, isUnlocked(ids, i)),
     );
     // 画面下に「編成」「強化」、右上に経験値
-    this.menuButton(GAME_WIDTH / 2 - 160, '編成', 'FormationScene');
-    this.menuButton(GAME_WIDTH / 2 + 160, '強化', 'UpgradeScene');
+    this.menuButton(GAME_WIDTH / 2 - 300, '編成', 'FormationScene');
+    this.menuButton(GAME_WIDTH / 2, '強化', 'UpgradeScene');
+    this.menuButton(GAME_WIDTH / 2 + 300, 'ガチャ', 'GachaScene');
     this.backToTitleButton();
     this.add
-      .text(GAME_WIDTH - 16, 16, `経験値 ${getXp()}`, {
-        fontSize: '26px',
+      .text(GAME_WIDTH - 16, 16, `経験値 ${getXp()}\n${currencyName} ${getCoins()}`, {
+        fontSize: '24px',
         color: '#ffffff',
         backgroundColor: '#00000080',
+        align: 'right',
       })
       .setOrigin(1, 0)
       .setPadding(8);
@@ -92,7 +98,7 @@ export class StageSelectScene extends Phaser.Scene {
   private menuButton(x: number, label: string, sceneKey: string): void {
     const y = GAME_HEIGHT - 70;
     const bg = this.add
-      .rectangle(x, y, 280, 70, 0xfde68a)
+      .rectangle(x, y, 260, 70, 0xfde68a)
       .setStrokeStyle(3, 0x000000)
       .setInteractive({ useHandCursor: true });
     this.add.text(x, y, label, { fontSize: '30px', color: '#000000', fontStyle: 'bold' }).setOrigin(0.5);

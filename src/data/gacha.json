@@ -1,0 +1,30 @@
+{
+  "currencyName": "コイン（仮）",
+  "pullCost": 100,
+  "rarities": [
+    {
+      "id": "normal",
+      "name": "ノーマル",
+      "color": "#6b7280",
+      "rate": 70,
+      "duplicateXp": 100,
+      "units": ["wall", "fighter", "archer", "sweeper", "stopper"]
+    },
+    {
+      "id": "rare",
+      "name": "レア",
+      "color": "#2563eb",
+      "rate": 25,
+      "duplicateXp": 300,
+      "units": ["hayate", "firefighter"]
+    },
+    {
+      "id": "superRare",
+      "name": "スーパーレア",
+      "color": "#d97706",
+      "rate": 5,
+      "duplicateXp": 1000,
+      "units": ["giant"]
+    }
+  ]
+}

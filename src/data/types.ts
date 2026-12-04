@@ -77,6 +77,8 @@ export interface UnitData extends CombatantData {
   cost: number;
   /** 再生産時間（秒）。出撃してから次に出せるまで */
   cooldown: number;
+  /** 最初から持っているなら true。それ以外はガチャで手に入れる。JSON で省略すると false */
+  startOwned: boolean;
 }
 
 /** 敵 */
@@ -112,6 +114,8 @@ export interface StageData {
   enemyCastleHp: number;
   /** クリアしたときにもらえる経験値（何度クリアしてももらえる） */
   clearXp: number;
+  /** クリアしたときにもらえるガチャの通貨（何度クリアしてももらえる） */
+  clearCoins: number;
   /** 敵の出現ルール */
   spawns: SpawnData[];
 }
@@ -200,9 +204,34 @@ export interface WalletLevel {
   upgradeCost?: number;
 }
 
+/** ガチャのレア度1つぶん（gacha.json の rarities） */
+export interface GachaRarity {
+  id: string;
+  /** 画面に出す名前（ノーマル・レアなど） */
+  name: string;
+  /** 画面に出すときの色（"#rrggbb"） */
+  color: string;
+  /** このレア度が出る確率（%）。全レア度の合計は 100 */
+  rate: number;
+  /** すでに持っているユニットが出たときにもらえる経験値 */
+  duplicateXp: number;
+  /** このレア度で出るユニットの ID。どれも同じ確率で出る */
+  units: string[];
+}
+
+/** ガチャの設定（gacha.json） */
+export interface GachaConfig {
+  /** ガチャの通貨の名前 */
+  currencyName: string;
+  /** 1回引くのに使う通貨 */
+  pullCost: number;
+  rarities: GachaRarity[];
+}
+
 /** 読み込んで検証済みのゲームデータ一式 */
 export interface GameData {
   battle: BattleConfig;
+  gacha: GachaConfig;
   /** 強化項目（powerups.json の並び順。POWER_UP_IDS がすべてそろっている） */
   powerUps: Map<PowerUpId, PowerUpData>;
   traits: Map<string, TraitData>;

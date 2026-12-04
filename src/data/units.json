@@ -10,6 +10,7 @@
     "attackWindup": 0.2,
     "knockbacks": 3,
     "traitBonuses": [{ "traits": ["fire"], "damageDealt": 1.5, "damageTaken": 0.4 }],
+    "startOwned": true,
     "cost": 50,
     "cooldown": 1.5
   },
@@ -25,6 +26,7 @@
     "knockbacks": 2,
     "effects": [{ "kind": "knockback", "chance": 25 }],
     "traitBonuses": [{ "traits": ["dark"], "damageDealt": 2, "damageTaken": 0.5 }],
+    "startOwned": true,
     "cost": 150,
     "cooldown": 4
   },
@@ -38,6 +40,7 @@
     "attackInterval": 1.8,
     "attackWindup": 0.5,
     "knockbacks": 1,
+    "startOwned": true,
     "cost": 250,
     "cooldown": 7
   },
@@ -53,6 +56,7 @@
     "knockbacks": 3,
     "areaAttack": true,
     "effects": [{ "kind": "slow", "chance": 40, "duration": 3 }],
+    "startOwned": true,
     "cost": 200,
     "cooldown": 5
   },
@@ -71,7 +75,51 @@
       { "kind": "freeze", "chance": 25, "duration": 1.5, "traits": ["wind"] }
     ],
     "traitBonuses": [{ "traits": ["wind"], "damageTaken": 0.5 }],
+    "startOwned": true,
     "cost": 120,
     "cooldown": 4
+  },
+  {
+    "id": "hayate",
+    "name": "はやて（仮）",
+    "hp": 170,
+    "attack": 30,
+    "range": 70,
+    "speed": 200,
+    "attackInterval": 0.5,
+    "attackWindup": 0.1,
+    "knockbacks": 2,
+    "traitBonuses": [{ "traits": ["wind"], "damageDealt": 1.5, "damageTaken": 0.5 }],
+    "cost": 120,
+    "cooldown": 3
+  },
+  {
+    "id": "firefighter",
+    "name": "ひけし（仮）",
+    "hp": 260,
+    "attack": 40,
+    "range": 120,
+    "speed": 100,
+    "attackInterval": 1.2,
+    "attackWindup": 0.3,
+    "knockbacks": 2,
+    "traitBonuses": [{ "traits": ["fire"], "damageDealt": 3, "damageTaken": 0.5 }],
+    "cost": 180,
+    "cooldown": 5
+  },
+  {
+    "id": "giant",
+    "name": "きょじん（仮）",
+    "hp": 900,
+    "attack": 130,
+    "range": 100,
+    "speed": 70,
+    "attackInterval": 2,
+    "attackWindup": 0.6,
+    "knockbacks": 3,
+    "areaAttack": true,
+    "effects": [{ "kind": "knockback", "chance": 30 }],
+    "cost": 450,
+    "cooldown": 15
   }
 ]

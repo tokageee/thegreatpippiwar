@@ -49,7 +49,7 @@ export class FormationScene extends Phaser.Scene {
       showError(this, e);
       return;
     }
-    this.lineup = getLineup([...this.gameData.units.keys()]);
+    this.lineup = getLineup([...this.gameData.units.values()]);
     this.draw();
   }
 
@@ -85,7 +85,7 @@ export class FormationScene extends Phaser.Scene {
       }
     }
 
-    const owned = ownedUnitIds([...this.gameData.units.keys()]).flatMap(
+    const owned = ownedUnitIds([...this.gameData.units.values()]).flatMap(
       (id) => this.gameData.units.get(id) ?? [],
     );
     this.sectionLabel(LIST_TOP - 24, '持っているユニット　押すと編成に入れる');

@@ -14,6 +14,7 @@ import {
 } from '../ui/SpawnButton';
 import { strongAgainstHint } from '../ui/unitInfo';
 import { getLineup } from '../meta/lineup';
+import { addCoins } from '../meta/gacha';
 import { addXp, getLevel, powerUpRate, unitAtLevel } from '../meta/upgrade';
 import { showOverlay, showResultOverlay, type ResultButton } from '../ui/ResultOverlay';
 import { fitText } from '../ui/fitText';
@@ -213,11 +214,14 @@ export class BattleScene extends Phaser.Scene {
     markCleared(this.stage.id);
     const xp = Math.round(this.stage.clearXp * this.rate('xpGain'));
     addXp(xp);
+    addCoins(this.stage.clearCoins);
 
     const buttons: ResultButton[] = [];
     if (next) buttons.push({ label: '次のステージへ', onPress: () => this.startStage(next.id) });
     buttons.push(this.backToSelectButton());
-    const messages = [`経験値 +${xp}`];
+    const messages = [
+      `経験値 +${xp}　${this.gameData.gacha.currencyName} +${this.stage.clearCoins}`,
+    ];
     if (next && !wasUnlocked) messages.push(`「${next.name}」が遊べるようになった！`);
     showResultOverlay(this, 'win', buttons, messages.join('\n'));
   }
@@ -393,7 +397,7 @@ export class BattleScene extends Phaser.Scene {
     const units = this.gameData.units;
     const levelConfig = this.gameData.battle.unitLevel;
     // 強化画面で上げたレベルのぶん、HP・攻撃力を上げてから出す
-    const lineup = getLineup([...units.keys()])
+    const lineup = getLineup([...units.values()])
       .flatMap((id) => units.get(id) ?? [])
       .map((u) => ({
         ...unitAtLevel(u, getLevel(u.id), levelConfig),

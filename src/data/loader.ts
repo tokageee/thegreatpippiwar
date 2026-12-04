@@ -4,6 +4,7 @@ import stagesJson from './stages.json';
 import battleJson from './battle.json';
 import traitsJson from './traits.json';
 import powerUpsJson from './powerups.json';
+import gachaJson from './gacha.json';
 import { POWER_UP_IDS } from './types';
 import type {
   AttackEffect,
@@ -11,6 +12,8 @@ import type {
   CombatantData,
   EffectKind,
   EnemyData,
+  GachaConfig,
+  GachaRarity,
   GameData,
   PowerUpData,
   PowerUpId,
@@ -199,6 +202,7 @@ function parseUnit(value: unknown, path: string, traitIds: TraitIds): UnitData {
     ...parseCombatant(o, path, traitIds),
     cost: num(o, 'cost', path, { min: 0, integer: true }),
     cooldown: num(o, 'cooldown', path, { min: 0 }),
+    startOwned: optionalBool(o, 'startOwned', path, false),
   };
 }
 
@@ -235,6 +239,7 @@ function parseStage(value: unknown, path: string): StageData {
     length: num(o, 'length', path, { min: 400 }),
     enemyCastleHp: num(o, 'enemyCastleHp', path, { min: 1 }),
     clearXp: num(o, 'clearXp', path, { min: 0, integer: true }),
+    clearCoins: num(o, 'clearCoins', path, { min: 0, integer: true }),
     spawns: asArray(o.spawns, `${path}.spawns`).map((s, i) =>
       parseSpawn(s, `${path}.spawns[${i}]`),
     ),
@@ -311,6 +316,50 @@ function parsePowerUp(value: unknown, path: string): PowerUpData {
   return data;
 }
 
+/**
+ * gacha.json。レア度の確率の合計が 100 か、ユニットが units.json にあるか、
+ * 同じユニットが2か所に入っていないかも確かめる
+ */
+function parseGacha(value: unknown, path: string, unitIds: ReadonlySet<string>): GachaConfig {
+  const o = asObject(value, path);
+  const seen = new Set<string>();
+  const rarities = asArray(o.rarities, `${path}.rarities`).map((v, i): GachaRarity => {
+    const rp = `${path}.rarities[${i}]`;
+    const r = asObject(v, rp);
+    const color = str(r, 'color', rp);
+    if (!COLOR_PATTERN.test(color)) {
+      throw new DataError(`${rp}.color`, `"#rrggbb" の形で書いてください（今の値: "${color}"）`);
+    }
+    const units = asArray(r.units, `${rp}.units`).map((u, j) => {
+      const up = `${rp}.units[${j}]`;
+      if (typeof u !== 'string') throw new DataError(up, '文字列である必要があります');
+      if (!unitIds.has(u)) throw new DataError(up, `"${u}" というユニットは units.json にありません`);
+      if (seen.has(u)) throw new DataError(up, `"${u}" がほかのレア度にも入っています`);
+      seen.add(u);
+      return u;
+    });
+    if (units.length === 0) throw new DataError(`${rp}.units`, 'ユニットを1つ以上書いてください');
+    return {
+      id: str(r, 'id', rp),
+      name: str(r, 'name', rp),
+      color,
+      rate: num(r, 'rate', rp, { min: 0 }),
+      duplicateXp: num(r, 'duplicateXp', rp, { min: 0, integer: true }),
+      units,
+    };
+  });
+  if (rarities.length === 0) throw new DataError(`${path}.rarities`, '1つ以上必要です');
+  const total = rarities.reduce((sum, r) => sum + r.rate, 0);
+  if (Math.abs(total - 100) > 1e-6) {
+    throw new DataError(`${path}.rarities`, `rate の合計が 100 になっていません（今の合計: ${total}）`);
+  }
+  return {
+    currencyName: str(o, 'currencyName', path),
+    pullCost: num(o, 'pullCost', path, { min: 0, integer: true }),
+    rarities,
+  };
+}
+
 /** 配列を id をキーにした Map にする。id が重なっていたらエラー */
 function toMap<T extends { id: string }>(items: T[], file: string): Map<string, T> {
   const map = new Map<string, T>();
@@ -367,5 +416,10 @@ export function loadGameData(): GameData {
     });
   }
 
-  return { battle, powerUps, traits, units, enemies, stages };
+  if (![...units.values()].some((u) => u.startOwned)) {
+    throw new DataError('units.json', '最初から持っているユニット（startOwned: true）が1体以上必要です');
+  }
+  const gacha = parseGacha(gachaJson, 'gacha.json', new Set(units.keys()));
+
+  return { battle, gacha, powerUps, traits, units, enemies, stages };
 }

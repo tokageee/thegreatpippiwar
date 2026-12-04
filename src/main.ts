@@ -3,6 +3,7 @@ import { GAME_HEIGHT, GAME_WIDTH } from './config';
 import { startSaving } from './meta/save';
 import { BattleScene } from './scenes/BattleScene';
 import { FormationScene } from './scenes/FormationScene';
+import { GachaScene } from './scenes/GachaScene';
 import { HowToPlayScene } from './scenes/HowToPlayScene';
 import { SettingsScene } from './scenes/SettingsScene';
 import { StageSelectScene } from './scenes/StageSelectScene';
@@ -28,6 +29,7 @@ new Phaser.Game({
     StageSelectScene,
     FormationScene,
     UpgradeScene,
+    GachaScene,
     SettingsScene,
     HowToPlayScene,
     BattleScene,

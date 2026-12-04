@@ -1,5 +1,6 @@
 import { POWER_UP_IDS, type PowerUpId } from '../data/types';
 import { onChange } from './changes';
+import { exportGacha, importGacha } from './gacha';
 import { exportLineup, importLineup } from './lineup';
 import { exportCleared, importCleared } from './progress';
 import { exportTutorial, importTutorial } from './tutorial';
@@ -33,12 +34,14 @@ interface SaveData {
   unitLevels: Record<string, number>;
   /** 強化項目 → レベル（Lv.1 のものは入っていない） */
   powerUpLevels: Partial<Record<PowerUpId, number>>;
-  /** 持っているユニットの ID。null なら全員 */
+  /** ガチャで手に入れたユニットの ID（最初から持っているユニットは入らない）。古いセーブでは null */
   owned: string[] | null;
   /** 編成しているユニットの ID。null ならまだ決めていない */
   lineup: string[] | null;
   /** 遊び方を読んだか（#23 で追加。なければ false） */
   seenHowToPlay: boolean;
+  /** ガチャの通貨（#29 で追加。なければ 0） */
+  coins: number;
 }
 
 /** 起動時に1回呼ぶ。保存されていた進み具合を読み込み、以後は変わるたびに自動で保存する */
@@ -49,6 +52,7 @@ export function startSaving(): void {
     importUpgrades(data);
     importLineup(data);
     importTutorial(data);
+    importGacha(data);
   }
   onChange(writeSave);
 }
@@ -69,6 +73,7 @@ function writeSave(): void {
     ...exportUpgrades(),
     ...exportLineup(),
     ...exportTutorial(),
+    ...exportGacha(),
   };
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify(data));
@@ -126,6 +131,7 @@ function migrate(raw: unknown): SaveData {
     lineup: o.lineup === null ? null : stringArray(o.lineup, 'lineup'),
     // 項目を足しただけなので version は上げず、古いセーブ（項目なし）は「まだ読んでいない」にする
     seenHowToPlay: o.seenHowToPlay === true,
+    coins: o.coins === undefined ? 0 : nonNegativeNumber(o.coins, 'coins'),
   };
 }
 
