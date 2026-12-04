@@ -13,7 +13,9 @@ import {
   SpawnButton,
   type SpawnButtonHint,
 } from '../ui/SpawnButton';
-import { showResultOverlay } from '../ui/ResultOverlay';
+import { showResultOverlay, type ResultButton } from '../ui/ResultOverlay';
+import { showError } from '../ui/showError';
+import { isUnlocked, markCleared } from '../meta/progress';
 import { HUD_BUTTON_WIDTH, HudButton } from '../ui/HudButton';
 import { loadGameData } from '../data/loader';
 import type { EnemyData, GameData, StageData, UnitData } from '../data/types';
@@ -25,6 +27,12 @@ const MAX_LINEUP = 5;
 const BUTTON_GAP = 12;
 /** 出撃ボタンの上端。これより下はボタン置き場なのでドラッグでスクロールしない */
 const BUTTON_TOP = GAME_HEIGHT - SPAWN_BUTTON_HEIGHT - 16;
+
+/** BattleScene に渡すデータ（scene.start('BattleScene', data)） */
+export interface BattleSceneData {
+  /** 遊ぶステージの ID（stages.json の id） */
+  stageId: string;
+}
 
 /**
  * バトル画面。
@@ -51,9 +59,16 @@ export class BattleScene extends Phaser.Scene {
   private cannonButton!: HudButton;
   /** 勝敗が決まったら true。以後バトルを進めない */
   private finished = false;
+  /** ステージ選択画面から渡された、遊ぶステージの ID */
+  private stageId = '';
 
   constructor() {
     super('BattleScene');
+  }
+
+  /** scene.start / scene.restart で渡されたデータを受け取る（create より先に呼ばれる） */
+  init(data: Partial<BattleSceneData>): void {
+    this.stageId = data.stageId ?? '';
   }
 
   create(): void {
@@ -69,23 +84,13 @@ export class BattleScene extends Phaser.Scene {
     try {
       this.gameData = loadGameData();
     } catch (e) {
-      this.showError(e);
+      showError(this, e);
       return;
     }
 
-    // ステージ選択（#19）ができるまでは、URL の ?stage=<id> で選ぶ。なければ最初のステージ
-    const requested = new URLSearchParams(window.location.search).get('stage');
-    const stage = requested
-      ? this.gameData.stages.get(requested)
-      : this.gameData.stages.values().next().value;
+    const stage = this.gameData.stages.get(this.stageId);
     if (!stage) {
-      this.showError(
-        new Error(
-          requested
-            ? `stages.json に "${requested}" というステージがありません`
-            : 'stages.json にステージがありません',
-        ),
-      );
+      showError(this, new Error(`stages.json に "${this.stageId}" というステージがありません`));
       return;
     }
     this.stage = stage;
@@ -177,7 +182,36 @@ export class BattleScene extends Phaser.Scene {
     if (!result) return;
 
     this.finished = true;
-    showResultOverlay(this, result, () => this.scene.restart());
+    if (result === 'lose') {
+      showResultOverlay(this, 'lose', [
+        { label: 'もう一度', onPress: () => this.startStage(this.stage.id) },
+        this.backToSelectButton(),
+      ]);
+      return;
+    }
+
+    // 勝ったらクリアにして、次のステージが新しく遊べるようになったか調べる
+    const ids = [...this.gameData.stages.keys()];
+    const nextIndex = ids.indexOf(this.stage.id) + 1;
+    const next = this.gameData.stages.get(ids[nextIndex]);
+    const wasUnlocked = next !== undefined && isUnlocked(ids, nextIndex);
+    markCleared(this.stage.id);
+
+    const buttons: ResultButton[] = [];
+    if (next) buttons.push({ label: '次のステージへ', onPress: () => this.startStage(next.id) });
+    buttons.push(this.backToSelectButton());
+    const message =
+      next && !wasUnlocked ? `「${next.name}」が遊べるようになった！` : undefined;
+    showResultOverlay(this, 'win', buttons, message);
+  }
+
+  private startStage(stageId: string): void {
+    const data: BattleSceneData = { stageId };
+    this.scene.restart(data);
+  }
+
+  private backToSelectButton(): ResultButton {
+    return { label: 'ステージ選択へ', onPress: () => this.scene.start('StageSelectScene') };
   }
 
   /** 敵を敵の城の前に出す */
@@ -325,18 +359,5 @@ export class BattleScene extends Phaser.Scene {
     );
 
     this.cursors = this.input.keyboard?.createCursorKeys();
-  }
-
-  /** データの書き間違いなどを画面とコンソールの両方に出す */
-  private showError(e: unknown): void {
-    console.error(e);
-    this.add
-      .text(20, 20, String(e instanceof Error ? e.message : e), {
-        color: '#ff0000',
-        backgroundColor: '#ffffff',
-        fontSize: '20px',
-        wordWrap: { width: 1240 },
-      })
-      .setPadding(8);
   }
 }
