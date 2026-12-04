@@ -3,10 +3,10 @@
     "id": "stage1",
     "name": "はじまりの道（仮）",
     "length": 1600,
-    "enemyCastleHp": 1000,
+    "enemyCastleHp": 2000,
     "spawns": [
-      { "enemyId": "grunt", "startTime": 2, "count": 10, "interval": 5 },
-      { "enemyId": "grunt", "startTime": 40, "count": 20, "interval": 4 },
+      { "enemyId": "grunt", "startTime": 1, "count": 10, "interval": 3 },
+      { "enemyId": "grunt", "startTime": 25, "count": 40, "interval": 1.5 },
       { "enemyId": "brute", "startTime": 0, "count": 1, "interval": 0, "castleHpBelow": 50 }
     ]
   }

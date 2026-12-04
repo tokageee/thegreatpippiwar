@@ -3,26 +3,26 @@
     "id": "wall",
     "name": "かべ（仮）",
     "hp": 300,
-    "attack": 8,
+    "attack": 25,
     "range": 60,
-    "speed": 40,
-    "attackInterval": 1.2,
-    "attackWindup": 0.3,
+    "speed": 110,
+    "attackInterval": 0.9,
+    "attackWindup": 0.2,
     "knockbacks": 3,
     "cost": 50,
-    "cooldown": 2
+    "cooldown": 1.5
   },
   {
     "id": "fighter",
     "name": "せんし（仮）",
-    "hp": 200,
-    "attack": 40,
+    "hp": 220,
+    "attack": 80,
     "range": 80,
-    "speed": 50,
-    "attackInterval": 1.5,
-    "attackWindup": 0.5,
+    "speed": 130,
+    "attackInterval": 1.1,
+    "attackWindup": 0.3,
     "knockbacks": 2,
     "cost": 150,
-    "cooldown": 6
+    "cooldown": 4
   }
 ]
