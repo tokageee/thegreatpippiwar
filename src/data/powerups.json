@@ -1,0 +1,10 @@
+[
+  { "id": "cannonDamage", "name": "大砲の威力", "description": "大砲のダメージが上がる", "maxLevel": 10, "perLevel": 0.15, "costBase": 300, "costPerLevel": 200 },
+  { "id": "cannonRange", "name": "大砲の射程", "description": "大砲が遠くまで届く", "maxLevel": 10, "perLevel": 0.08, "costBase": 200, "costPerLevel": 150 },
+  { "id": "cannonCharge", "name": "大砲のチャージ", "description": "大砲が早く溜まる", "maxLevel": 10, "perLevel": -0.05, "costBase": 300, "costPerLevel": 200 },
+  { "id": "walletMax", "name": "財布の大きさ", "description": "持てるお金の最大が増える", "maxLevel": 10, "perLevel": 0.1, "costBase": 200, "costPerLevel": 150 },
+  { "id": "walletIncome", "name": "お金の増え方", "description": "お金が早く増える", "maxLevel": 10, "perLevel": 0.08, "costBase": 300, "costPerLevel": 200 },
+  { "id": "killReward", "name": "撃破ボーナス", "description": "敵を倒したときのお金が増える", "maxLevel": 10, "perLevel": 0.15, "costBase": 200, "costPerLevel": 150 },
+  { "id": "unitCooldown", "name": "生産スピード", "description": "ユニットを次に出せるまでが短くなる", "maxLevel": 10, "perLevel": -0.04, "costBase": 300, "costPerLevel": 200 },
+  { "id": "xpGain", "name": "経験値アップ", "description": "クリアでもらえる経験値が増える", "maxLevel": 10, "perLevel": 0.1, "costBase": 400, "costPerLevel": 300 }
+]

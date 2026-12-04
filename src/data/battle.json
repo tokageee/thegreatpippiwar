@@ -14,5 +14,11 @@
     "chargeTime": 20,
     "damage": 150,
     "range": 700
+  },
+  "unitLevel": {
+    "maxLevel": 10,
+    "statGrowth": 0.2,
+    "costBase": 200,
+    "costPerLevel": 200
   }
 }

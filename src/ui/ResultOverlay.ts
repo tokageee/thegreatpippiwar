@@ -53,8 +53,9 @@ export function showResultOverlay(
   if (message) {
     fixed(
       scene.add
-        .text(cx, cy - 20, message, {
+        .text(cx, cy - 10, message, {
           fontSize: '26px',
+          align: 'center',
           color: '#ffffff',
           stroke: '#000000',
           strokeThickness: 4,

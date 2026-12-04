@@ -14,12 +14,20 @@ import {
 } from '../ui/SpawnButton';
 import { strongAgainstHint } from '../ui/unitInfo';
 import { getLineup } from '../meta/lineup';
+import { addXp, getLevel, powerUpRate, unitAtLevel } from '../meta/upgrade';
 import { showResultOverlay, type ResultButton } from '../ui/ResultOverlay';
 import { showError } from '../ui/showError';
 import { isUnlocked, markCleared } from '../meta/progress';
 import { HUD_BUTTON_WIDTH, HudButton } from '../ui/HudButton';
 import { loadGameData } from '../data/loader';
-import type { EnemyData, GameData, StageData, UnitData } from '../data/types';
+import type {
+  BattleConfig,
+  EnemyData,
+  GameData,
+  PowerUpId,
+  StageData,
+  UnitData,
+} from '../data/types';
 
 /** 矢印キーでスクロールする速さ（px/秒） */
 const KEY_SCROLL_SPEED = 800;
@@ -94,11 +102,11 @@ export class BattleScene extends Phaser.Scene {
     }
     this.stage = stage;
     this.field = new Battlefield(stage);
-    this.wallet = new Wallet(this.gameData.battle.wallet);
+    this.wallet = new Wallet(this.walletConfig());
 
     this.drawGround();
     this.createCastles();
-    this.cannon = new Cannon(this, this.gameData.battle.cannon, this.field.playerCastleFront);
+    this.cannon = new Cannon(this, this.cannonConfig(), this.field.playerCastleFront);
     this.spawner = new EnemySpawner(stage.spawns, this.gameData.enemies, (e) =>
       this.spawnEnemy(e),
     );
@@ -195,13 +203,45 @@ export class BattleScene extends Phaser.Scene {
     const next = this.gameData.stages.get(ids[nextIndex]);
     const wasUnlocked = next !== undefined && isUnlocked(ids, nextIndex);
     markCleared(this.stage.id);
+    const xp = Math.round(this.stage.clearXp * this.rate('xpGain'));
+    addXp(xp);
 
     const buttons: ResultButton[] = [];
     if (next) buttons.push({ label: '次のステージへ', onPress: () => this.startStage(next.id) });
     buttons.push(this.backToSelectButton());
-    const message =
-      next && !wasUnlocked ? `「${next.name}」が遊べるようになった！` : undefined;
-    showResultOverlay(this, 'win', buttons, message);
+    const messages = [`経験値 +${xp}`];
+    if (next && !wasUnlocked) messages.push(`「${next.name}」が遊べるようになった！`);
+    showResultOverlay(this, 'win', buttons, messages.join('\n'));
+  }
+
+  /** 強化画面で上げた強化項目の倍率 */
+  private rate(id: PowerUpId): number {
+    return powerUpRate(this.gameData.powerUps, id);
+  }
+
+  /** 強化（財布の大きさ・お金の増え方）を反映したお金の設定 */
+  private walletConfig(): BattleConfig['wallet'] {
+    const { wallet } = this.gameData.battle;
+    const maxRate = this.rate('walletMax');
+    const incomeRate = this.rate('walletIncome');
+    return {
+      ...wallet,
+      levels: wallet.levels.map((l) => ({
+        ...l,
+        max: Math.round(l.max * maxRate),
+        perSecond: l.perSecond * incomeRate,
+      })),
+    };
+  }
+
+  /** 強化（大砲の威力・射程・チャージ）を反映した大砲の設定 */
+  private cannonConfig(): BattleConfig['cannon'] {
+    const { cannon } = this.gameData.battle;
+    return {
+      damage: Math.round(cannon.damage * this.rate('cannonDamage')),
+      range: Math.round(cannon.range * this.rate('cannonRange')),
+      chargeTime: cannon.chargeTime * this.rate('cannonCharge'),
+    };
   }
 
   private startStage(stageId: string): void {
@@ -224,9 +264,10 @@ export class BattleScene extends Phaser.Scene {
       this.gameData.traits,
     );
     c.onDefeated = () => {
-      if (enemy.reward <= 0) return;
-      this.wallet?.earn(enemy.reward);
-      this.showReward(c.x, enemy.reward);
+      const reward = Math.round(enemy.reward * this.rate('killReward'));
+      if (reward <= 0) return;
+      this.wallet?.earn(reward);
+      this.showReward(c.x, reward);
     };
     this.enemies.push(c);
   }
@@ -279,7 +320,14 @@ export class BattleScene extends Phaser.Scene {
   /** 画面下の出撃ボタン。編成画面で決めた順に並べる */
   private createSpawnButtons(): void {
     const units = this.gameData.units;
-    const lineup = getLineup([...units.keys()]).flatMap((id) => units.get(id) ?? []);
+    const levelConfig = this.gameData.battle.unitLevel;
+    // 強化画面で上げたレベルのぶん、HP・攻撃力を上げてから出す
+    const lineup = getLineup([...units.keys()])
+      .flatMap((id) => units.get(id) ?? [])
+      .map((u) => ({
+        ...unitAtLevel(u, getLevel(u.id), levelConfig),
+        cooldown: u.cooldown * this.rate('unitCooldown'),
+      }));
     const totalWidth =
       lineup.length * SPAWN_BUTTON_WIDTH + (lineup.length - 1) * BUTTON_GAP;
     const left = (GAME_WIDTH - totalWidth) / 2;
@@ -292,6 +340,7 @@ export class BattleScene extends Phaser.Scene {
           unit,
           (u) => this.spawnPlayerUnit(u),
           strongAgainstHint(unit, this.gameData.traits),
+          getLevel(unit.id),
         ),
     );
   }
