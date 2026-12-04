@@ -3,8 +3,10 @@ import enemiesJson from './enemies.json';
 import stagesJson from './stages.json';
 import battleJson from './battle.json';
 import type {
+  AttackEffect,
   BattleConfig,
   CombatantData,
+  EffectKind,
   EnemyData,
   GameData,
   SpawnData,
@@ -74,6 +76,26 @@ function optionalBool(o: Obj, key: string, path: string, fallback: boolean): boo
   return v;
 }
 
+const EFFECT_KINDS: readonly EffectKind[] = ['knockback', 'freeze', 'slow'];
+
+function parseEffect(value: unknown, path: string): AttackEffect {
+  const o = asObject(value, path);
+  const kind = str(o, 'kind', path);
+  if (!(EFFECT_KINDS as readonly string[]).includes(kind)) {
+    throw new DataError(
+      `${path}.kind`,
+      `${EFFECT_KINDS.map((k) => `"${k}"`).join(' / ')} のどれかである必要があります（今の値: "${kind}"）`,
+    );
+  }
+  const chance = num(o, 'chance', path, { min: 0 });
+  if (chance > 100) {
+    throw new DataError(`${path}.chance`, '0〜100（%）で指定してください');
+  }
+  // ふっとばすは一瞬で終わるので効果時間はいらない。止める・遅くするには必要
+  const duration = kind === 'knockback' ? 0 : num(o, 'duration', path, { min: 0.1 });
+  return { kind: kind as EffectKind, chance, duration };
+}
+
 function parseCombatant(o: Obj, path: string): CombatantData {
   const data: CombatantData = {
     id: str(o, 'id', path),
@@ -86,6 +108,12 @@ function parseCombatant(o: Obj, path: string): CombatantData {
     attackWindup: num(o, 'attackWindup', path, { min: 0 }),
     knockbacks: num(o, 'knockbacks', path, { min: 1, integer: true }),
     areaAttack: optionalBool(o, 'areaAttack', path, false),
+    effects:
+      o.effects === undefined
+        ? []
+        : asArray(o.effects, `${path}.effects`).map((e, i) =>
+            parseEffect(e, `${path}.effects[${i}]`),
+          ),
   };
   if (data.attackWindup > data.attackInterval) {
     throw new DataError(`${path}.attackWindup`, 'attackInterval 以下である必要があります');

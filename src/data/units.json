@@ -22,6 +22,7 @@
     "attackInterval": 1.1,
     "attackWindup": 0.3,
     "knockbacks": 2,
+    "effects": [{ "kind": "knockback", "chance": 25 }],
     "cost": 150,
     "cooldown": 4
   },
@@ -36,7 +37,22 @@
     "attackWindup": 0.4,
     "knockbacks": 3,
     "areaAttack": true,
+    "effects": [{ "kind": "slow", "chance": 40, "duration": 3 }],
     "cost": 200,
     "cooldown": 5
+  },
+  {
+    "id": "stopper",
+    "name": "とめる（仮）",
+    "hp": 200,
+    "attack": 15,
+    "range": 90,
+    "speed": 110,
+    "attackInterval": 1.2,
+    "attackWindup": 0.3,
+    "knockbacks": 2,
+    "effects": [{ "kind": "freeze", "chance": 50, "duration": 2 }],
+    "cost": 120,
+    "cooldown": 4
   }
 ]
