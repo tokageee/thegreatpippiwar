@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import type { CombatantData } from '../data/types';
+import type { AttackEffect, CombatantData, EffectKind } from '../data/types';
 import { GROUND_Y } from './Battlefield';
 import { directionOf, type Side, type Target } from './Target';
 
@@ -32,6 +32,18 @@ const ATTACK_COLORS: Record<Side, number> = {
   enemy: 0xfca5a5,
 };
 
+/** 遅くされているあいだの、歩き・攻撃の速さの倍率 */
+const SLOW_FACTOR = 0.3;
+/** 止められている／遅くされているあいだの体の色 */
+const FREEZE_COLOR = 0x67e8f9;
+const SLOW_COLOR = 0xa78bfa;
+/** 特殊能力が発動したときに出す文字と色 */
+const EFFECT_POPUPS: Record<EffectKind, { text: string; color: string }> = {
+  knockback: { text: 'ふっとばし！', color: '#fde047' },
+  freeze: { text: 'ストップ！', color: '#67e8f9' },
+  slow: { text: 'スロー…', color: '#c4b5fd' },
+};
+
 type State = 'walk' | 'attack' | 'knockback' | 'dead';
 
 /** 動ける範囲（両方の城の前面のあいだ） */
@@ -51,6 +63,9 @@ export interface MoveBounds {
  * - ノックバック：最大HP ÷ (knockbacks + 1) のダメージを受けるたびに後ろへ吹っ飛ぶ
  *         （生きているあいだに knockbacks 回）。そのあいだは攻撃が中断され、攻撃も受けない。
  *         倒されるときは、それとは別に大きく吹っ飛んでから消える
+ * - 特殊能力（effects）：攻撃が当たった相手に確率で効果を付ける。
+ *         ふっとばす＝ノックバックさせる、止める＝その場で動きも攻撃の溜めも止まる、
+ *         遅くする＝歩き・攻撃のテンポが SLOW_FACTOR 倍になる。城には効かない
  */
 export class Combatant implements Target {
   readonly data: CombatantData;
@@ -65,6 +80,9 @@ export class Combatant implements Target {
   private stateElapsed = 0;
   /** 今回の攻撃でもうダメージを与えたか */
   private attackHit = false;
+  /** 止められている／遅くされている残り時間（ミリ秒） */
+  private freezeLeft = 0;
+  private slowLeft = 0;
 
   private readonly scene: Phaser.Scene;
   private readonly bounds: MoveBounds;
@@ -118,15 +136,26 @@ export class Combatant implements Target {
    */
   update(deltaMs: number, opponents: readonly Target[]): void {
     if (this.state === 'dead') return;
-    this.stateElapsed += deltaMs;
+    this.freezeLeft = Math.max(0, this.freezeLeft - deltaMs);
+    this.slowLeft = Math.max(0, this.slowLeft - deltaMs);
 
     if (this.state === 'knockback') {
+      // 吹っ飛びは止める・遅くするの影響を受けない
+      this.stateElapsed += deltaMs;
       this.updateKnockback(deltaMs);
-    } else if (this.state === 'walk') {
+      this.syncView();
+      return;
+    }
+
+    // 歩き・攻撃は、止められていれば進まず、遅くされていればゆっくり進む
+    const dt = deltaMs * this.timeScale;
+    this.stateElapsed += dt;
+
+    if (this.state === 'walk') {
       if (this.targetsInRange(opponents).length > 0) {
         this.startAttack();
       } else {
-        this.moveBy(directionOf(this.side) * this.data.speed * (deltaMs / 1000));
+        this.moveBy(directionOf(this.side) * this.data.speed * (dt / 1000));
       }
     } else if (this.state === 'attack') {
       // 溜め時間が終わったらダメージ
@@ -134,7 +163,10 @@ export class Combatant implements Target {
         this.attackHit = true;
         const targets = this.targetsInRange(opponents);
         const hits = this.data.areaAttack ? targets : targets.slice(0, 1);
-        for (const t of hits) t.takeDamage(this.data.attack);
+        for (const t of hits) {
+          t.takeDamage(this.data.attack);
+          if (t instanceof Combatant) t.receiveEffects(this.data.effects);
+        }
       }
       // 攻撃間隔が過ぎたら、次の攻撃か、また歩くか
       if (this.stateElapsed >= this.data.attackInterval * 1000) {
@@ -169,6 +201,29 @@ export class Combatant implements Target {
   knockback(): void {
     if (this.state === 'dead') return;
     this.setState('knockback');
+  }
+
+  /**
+   * 攻撃に付いていた特殊能力を、確率に従って受ける。
+   * 倒された（または倒されて吹っ飛んでいる）ときは何も起きない
+   */
+  receiveEffects(effects: readonly AttackEffect[]): void {
+    for (const e of effects) {
+      if (this.dying || this.state === 'dead') return;
+      if (Math.random() * 100 >= e.chance) continue;
+      if (e.kind === 'knockback') this.knockback();
+      else if (e.kind === 'freeze') this.freezeLeft = Math.max(this.freezeLeft, e.duration * 1000);
+      else this.slowLeft = Math.max(this.slowLeft, e.duration * 1000);
+      const popup = EFFECT_POPUPS[e.kind];
+      this.showPopup(popup.text, popup.color, 24);
+    }
+  }
+
+  /** 歩き・攻撃の速さの倍率。止められていれば 0、遅くされていれば SLOW_FACTOR */
+  private get timeScale(): number {
+    if (this.freezeLeft > 0) return 0;
+    if (this.slowLeft > 0) return SLOW_FACTOR;
+    return 1;
   }
 
   /** 射程内の相手を、前にいる順に並べて返す */
@@ -229,20 +284,33 @@ export class Combatant implements Target {
     this.label.setPosition(this.x, barY - 2);
     this.hpBar.scaleX = this.hp / this.data.hp;
 
-    // 溜め中は色を薄く、倒されて吹っ飛んでいるあいだは灰色
-    const charging = this.state === 'attack' && !this.attackHit;
-    this.body.setFillStyle(
-      this.dying ? 0x6b7280 : charging ? ATTACK_COLORS[this.side] : COLORS[this.side],
-    );
+    this.body.setFillStyle(this.bodyColor);
     this.body.setAlpha(this.dying ? 1 - t * t : 1);
+  }
+
+  /**
+   * 体の色。倒されて吹っ飛んでいるあいだは灰色、止められている／遅くされているあいだはその色、
+   * 攻撃の溜め中は薄い色
+   */
+  private get bodyColor(): number {
+    if (this.dying) return 0x6b7280;
+    if (this.freezeLeft > 0) return FREEZE_COLOR;
+    if (this.slowLeft > 0) return SLOW_COLOR;
+    if (this.state === 'attack' && !this.attackHit) return ATTACK_COLORS[this.side];
+    return COLORS[this.side];
   }
 
   /** 受けたダメージを数字で一瞬表示する */
   private showDamage(amount: number): void {
+    this.showPopup(`${amount}`, '#ffffff', 0);
+  }
+
+  /** 頭の上に文字を一瞬表示する。raise は通常の位置からさらに上へずらす量（px） */
+  private showPopup(message: string, color: string, raise: number): void {
     const text = this.scene.add
-      .text(this.x, GROUND_Y - BODY_HEIGHT - 20, `${amount}`, {
+      .text(this.x, GROUND_Y - BODY_HEIGHT - 20 - raise, message, {
         fontSize: '18px',
-        color: '#ffffff',
+        color,
         stroke: '#000000',
         strokeThickness: 3,
       })

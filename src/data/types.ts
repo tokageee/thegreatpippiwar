@@ -29,6 +29,20 @@ export interface CombatantData {
   knockbacks: number;
   /** 範囲攻撃なら true（射程内の相手全員に当たる）。JSON で省略すると false（単体攻撃） */
   areaAttack: boolean;
+  /** 攻撃が当たったときに確率で付く効果。JSON で省略すると []（効果なし） */
+  effects: AttackEffect[];
+}
+
+/** 特殊能力の種類。ふっとばす／動きを止める／遅くする */
+export type EffectKind = 'knockback' | 'freeze' | 'slow';
+
+/** 攻撃に付く特殊能力1つぶん */
+export interface AttackEffect {
+  kind: EffectKind;
+  /** 発動する確率（%、0〜100）。当たった相手ごとに判定する */
+  chance: number;
+  /** 効果時間（秒）。freeze と slow で使う。knockback では 0 */
+  duration: number;
 }
 
 /** 味方ユニット */
