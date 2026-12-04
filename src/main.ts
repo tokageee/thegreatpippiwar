@@ -3,8 +3,10 @@ import { GAME_HEIGHT, GAME_WIDTH } from './config';
 import { startSaving } from './meta/save';
 import { BattleScene } from './scenes/BattleScene';
 import { FormationScene } from './scenes/FormationScene';
+import { HowToPlayScene } from './scenes/HowToPlayScene';
 import { SettingsScene } from './scenes/SettingsScene';
 import { StageSelectScene } from './scenes/StageSelectScene';
+import { TitleScene } from './scenes/TitleScene';
 import { UpgradeScene } from './scenes/UpgradeScene';
 
 // 保存されていた進み具合を読み込み、以後は変わるたびに自動で保存する
@@ -21,5 +23,13 @@ new Phaser.Game({
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
   // 先頭のシーンが最初に始まる
-  scene: [StageSelectScene, FormationScene, UpgradeScene, SettingsScene, BattleScene],
+  scene: [
+    TitleScene,
+    StageSelectScene,
+    FormationScene,
+    UpgradeScene,
+    SettingsScene,
+    HowToPlayScene,
+    BattleScene,
+  ],
 });

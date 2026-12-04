@@ -33,8 +33,8 @@ export class SettingsScene extends Phaser.Scene {
 
     this.label(GAME_WIDTH / 2, 220, '進み具合はこのブラウザに自動で保存されています', '20px');
     this.button(GAME_WIDTH / 2, 300, 'データを消す', 0xfca5a5, () => this.confirmDelete());
-    this.button(GAME_WIDTH / 2, GAME_HEIGHT - 70, 'ステージ選択へ', 0xffffff, () =>
-      this.scene.start('StageSelectScene'),
+    this.button(GAME_WIDTH / 2, GAME_HEIGHT - 70, 'タイトルへ', 0xffffff, () =>
+      this.scene.start('TitleScene'),
     );
   }
 
