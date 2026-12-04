@@ -15,7 +15,8 @@ import {
 import { strongAgainstHint } from '../ui/unitInfo';
 import { getLineup } from '../meta/lineup';
 import { addXp, getLevel, powerUpRate, unitAtLevel } from '../meta/upgrade';
-import { showResultOverlay, type ResultButton } from '../ui/ResultOverlay';
+import { showOverlay, showResultOverlay, type ResultButton } from '../ui/ResultOverlay';
+import { fitText } from '../ui/fitText';
 import { showError } from '../ui/showError';
 import { isUnlocked, markCleared } from '../meta/progress';
 import { HUD_BUTTON_WIDTH, HudButton } from '../ui/HudButton';
@@ -66,6 +67,10 @@ export class BattleScene extends Phaser.Scene {
   private cannonButton!: HudButton;
   /** 勝敗が決まったら true。以後バトルを進めない */
   private finished = false;
+  /** 一時停止中なら true。バトルを進めず、一時停止の表示を出している */
+  private paused = false;
+  /** 一時停止の表示を消す関数 */
+  private closePauseOverlay?: () => void;
   /** ステージ選択画面から渡された、遊ぶステージの ID */
   private stageId = '';
 
@@ -85,6 +90,8 @@ export class BattleScene extends Phaser.Scene {
     this.playerUnits = [];
     this.enemies = [];
     this.finished = false;
+    this.paused = false;
+    this.closePauseOverlay = undefined;
 
     this.cameras.main.setBackgroundColor('#87ceeb');
 
@@ -113,11 +120,12 @@ export class BattleScene extends Phaser.Scene {
     this.drawHud();
     this.createSpawnButtons();
     this.createSideButtons();
+    this.createPauseButton();
     this.setupCamera();
   }
 
   update(_time: number, delta: number): void {
-    if (!this.wallet || this.finished) return;
+    if (!this.wallet || this.finished || this.paused) return;
 
     this.wallet.update(delta);
     this.updateMoneyText();
@@ -242,6 +250,58 @@ export class BattleScene extends Phaser.Scene {
       range: Math.round(cannon.range * this.rate('cannonRange')),
       chargeTime: cannon.chargeTime * this.rate('cannonCharge'),
     };
+  }
+
+  /** 上の真ん中の「一時停止」ボタンと、Esc・P キー */
+  private createPauseButton(): void {
+    const x = GAME_WIDTH / 2;
+    const y = 40;
+    const bg = this.add
+      .rectangle(x, y, 200, 50, 0xffffff)
+      .setStrokeStyle(3, 0x000000)
+      .setScrollFactor(0)
+      .setInteractive({ useHandCursor: true });
+    fitText(
+      this.add
+        .text(x, y, '一時停止（Esc）', { fontSize: '20px', color: '#000000' })
+        .setOrigin(0.5)
+        .setScrollFactor(0),
+      200 - 16,
+    );
+    bg.on('pointerover', () => bg.setFillStyle(0xfef3c7));
+    bg.on('pointerout', () => bg.setFillStyle(0xffffff));
+    bg.on('pointerdown', () => this.pause());
+
+    // Esc・P キーで一時停止とつづけるを切り替える
+    const toggle = () => (this.paused ? this.resume() : this.pause());
+    this.input.keyboard?.on('keydown-ESC', toggle);
+    this.input.keyboard?.on('keydown-P', toggle);
+  }
+
+  /** バトルを止めて、一時停止の表示を出す。勝敗が決まったあとは何もしない */
+  private pause(): void {
+    if (this.paused || this.finished || !this.wallet) return;
+    this.paused = true;
+    // ダメージの数字などの動きも止める
+    this.tweens.pauseAll();
+    this.closePauseOverlay = showOverlay(this, {
+      title: '一時停止中',
+      titleColor: '#ffffff',
+      buttons: [
+        { label: 'つづける', onPress: () => this.resume() },
+        { label: 'やりなおす', onPress: () => this.startStage(this.stage.id) },
+        this.backToSelectButton(),
+      ],
+    });
+  }
+
+  /** 一時停止をやめて、バトルを続ける */
+  private resume(): void {
+    if (!this.paused) return;
+    this.paused = false;
+    this.tweens.resumeAll();
+    this.closePauseOverlay?.();
+    this.closePauseOverlay = undefined;
   }
 
   private startStage(stageId: string): void {
@@ -405,8 +465,8 @@ export class BattleScene extends Phaser.Scene {
 
     // ドラッグ（マウス・タッチ）
     this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
-      // ボタン置き場で押し始めたとき・勝敗が決まったあとはスクロールしない
-      if (!pointer.isDown || pointer.downY >= BUTTON_TOP || this.finished) return;
+      // ボタン置き場で押し始めたとき・勝敗が決まったあと・一時停止中はスクロールしない
+      if (!pointer.isDown || pointer.downY >= BUTTON_TOP || this.finished || this.paused) return;
       cam.scrollX -= pointer.x - pointer.prevPosition.x;
     });
 
@@ -414,6 +474,7 @@ export class BattleScene extends Phaser.Scene {
     this.input.on(
       'wheel',
       (_p: Phaser.Input.Pointer, _o: unknown, dx: number, dy: number) => {
+        if (this.paused) return;
         cam.scrollX += dx + dy;
       },
     );
