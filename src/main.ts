@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH } from './config';
 import { BattleScene } from './scenes/BattleScene';
+import { FormationScene } from './scenes/FormationScene';
 import { StageSelectScene } from './scenes/StageSelectScene';
 
 new Phaser.Game({
@@ -14,5 +15,5 @@ new Phaser.Game({
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
   // 先頭のシーンが最初に始まる
-  scene: [StageSelectScene, BattleScene],
+  scene: [StageSelectScene, FormationScene, BattleScene],
 });

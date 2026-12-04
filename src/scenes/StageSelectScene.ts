@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { GAME_WIDTH } from '../config';
+import { GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { loadGameData } from '../data/loader';
 import type { StageData } from '../data/types';
 import { isCleared, isUnlocked } from '../meta/progress';
@@ -57,6 +57,21 @@ export class StageSelectScene extends Phaser.Scene {
     stages.forEach((stage, i) =>
       this.createCard(stage, i, stages.length, isUnlocked(ids, i)),
     );
+    this.createFormationButton();
+  }
+
+  /** 画面下の「編成」ボタン。編成画面へ */
+  private createFormationButton(): void {
+    const x = GAME_WIDTH / 2;
+    const y = GAME_HEIGHT - 70;
+    const bg = this.add
+      .rectangle(x, y, 280, 70, 0xfde68a)
+      .setStrokeStyle(3, 0x000000)
+      .setInteractive({ useHandCursor: true });
+    this.add.text(x, y, '編成', { fontSize: '30px', color: '#000000', fontStyle: 'bold' }).setOrigin(0.5);
+    bg.on('pointerover', () => bg.setFillStyle(0xfcd34d));
+    bg.on('pointerout', () => bg.setFillStyle(0xfde68a));
+    bg.on('pointerdown', () => this.scene.start('FormationScene'));
   }
 
   /**
