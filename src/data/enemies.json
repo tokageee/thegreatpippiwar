@@ -11,6 +11,18 @@
     "knockbacks": 1
   },
   {
+    "id": "gust",
+    "name": "かぜネズミ（仮）",
+    "hp": 70,
+    "attack": 12,
+    "range": 50,
+    "speed": 170,
+    "attackInterval": 0.6,
+    "attackWindup": 0.1,
+    "knockbacks": 1,
+    "traits": ["wind"]
+  },
+  {
     "id": "fireling",
     "name": "ほのおザコ（仮）",
     "hp": 220,

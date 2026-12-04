@@ -3,13 +3,39 @@
     "id": "stage1",
     "name": "はじまりの道（仮）",
     "length": 1600,
-    "enemyCastleHp": 2000,
+    "enemyCastleHp": 1500,
     "spawns": [
-      { "enemyId": "grunt", "startTime": 1, "count": 10, "interval": 3 },
-      { "enemyId": "fireling", "startTime": 12, "count": 10, "interval": 6 },
-      { "enemyId": "grunt", "startTime": 25, "count": 40, "interval": 1.5 },
-      { "enemyId": "shade", "startTime": 35, "count": 6, "interval": 10 },
+      { "enemyId": "grunt", "startTime": 1, "count": 15, "interval": 3 },
+      { "enemyId": "fireling", "startTime": 15, "count": 6, "interval": 8 },
+      { "enemyId": "grunt", "startTime": 30, "count": 30, "interval": 2 },
       { "enemyId": "brute", "startTime": 0, "count": 1, "interval": 0, "castleHpBelow": 50 }
+    ]
+  },
+  {
+    "id": "stage2",
+    "name": "やみの森（仮）",
+    "length": 2000,
+    "enemyCastleHp": 2500,
+    "spawns": [
+      { "enemyId": "grunt", "startTime": 1, "count": 20, "interval": 3 },
+      { "enemyId": "shade", "startTime": 10, "count": 8, "interval": 9 },
+      { "enemyId": "gust", "startTime": 25, "count": 30, "interval": 1.2 },
+      { "enemyId": "shade", "startTime": 0, "count": 3, "interval": 3, "castleHpBelow": 60 },
+      { "enemyId": "brute", "startTime": 0, "count": 1, "interval": 0, "castleHpBelow": 40 }
+    ]
+  },
+  {
+    "id": "stage3",
+    "name": "あらしの山（仮）",
+    "length": 2400,
+    "enemyCastleHp": 4000,
+    "spawns": [
+      { "enemyId": "gust", "startTime": 2, "count": 60, "interval": 1 },
+      { "enemyId": "fireling", "startTime": 8, "count": 15, "interval": 5 },
+      { "enemyId": "grunt", "startTime": 10, "count": 80, "interval": 1.5 },
+      { "enemyId": "shade", "startTime": 20, "count": 12, "interval": 7 },
+      { "enemyId": "brute", "startTime": 40, "count": 3, "interval": 25 },
+      { "enemyId": "brute", "startTime": 0, "count": 2, "interval": 4, "castleHpBelow": 50 }
     ]
   }
 ]
