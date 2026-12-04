@@ -1,0 +1,7 @@
+{
+  "wallet": {
+    "startMoney": 0,
+    "max": 1000,
+    "perSecond": 40
+  }
+}
