@@ -45,6 +45,11 @@ export class Wallet {
     this.amount = Math.min(max, this.amount + (perSecond * deltaMs) / 1000);
   }
 
+  /** お金を受け取る（敵を倒したときなど）。上限は超えない */
+  earn(amount: number): void {
+    this.amount = Math.min(this.max, this.amount + amount);
+  }
+
   canAfford(cost: number): boolean {
     return this.money >= cost;
   }
