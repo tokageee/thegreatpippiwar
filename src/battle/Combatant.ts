@@ -48,8 +48,9 @@ export interface MoveBounds {
  * - 攻撃：止まって攻撃を始め、溜め時間（attackWindup）のあとにダメージを与える。
  *         単体攻撃は一番前の相手だけ、範囲攻撃（areaAttack）は射程内の全員に当たる。
  *         攻撃間隔（attackInterval）が過ぎたら、相手がまだ射程内なら次の攻撃、いなければまた歩く
- * - ノックバック：最大HP ÷ knockbacks のダメージを受けるたびに後ろへ吹っ飛ぶ。
- *         そのあいだは攻撃が中断され、攻撃も受けない。倒されるときも吹っ飛んでから消える
+ * - ノックバック：最大HP ÷ (knockbacks + 1) のダメージを受けるたびに後ろへ吹っ飛ぶ
+ *         （生きているあいだに knockbacks 回）。そのあいだは攻撃が中断され、攻撃も受けない。
+ *         倒されるときは、それとは別に大きく吹っ飛んでから消える
  */
 export class Combatant implements Target {
   readonly data: CombatantData;
@@ -148,8 +149,9 @@ export class Combatant implements Target {
   takeDamage(amount: number): void {
     if (!this.isTargetable) return;
 
-    // 最大HP を knockbacks 等分した区切りを、今回のダメージでまたいだらノックバック
-    const step = this.data.hp / this.data.knockbacks;
+    // 最大HP を (knockbacks + 1) 等分した区切りを、今回のダメージでまたいだらノックバック。
+    // 最後の区切り（HP 0）は倒されたときの吹っ飛びなので、生きているあいだに knockbacks 回吹っ飛ぶ
+    const step = this.data.hp / (this.data.knockbacks + 1);
     const before = Math.floor((this.data.hp - this.hp) / step);
     this.hp = Math.max(0, this.hp - amount);
     const after = Math.floor((this.data.hp - this.hp) / step);
