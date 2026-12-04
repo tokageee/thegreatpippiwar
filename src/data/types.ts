@@ -24,6 +24,8 @@ export interface CombatantData {
   attackWindup: number;
   /** ノックバック回数。倒されるまでに何回後ろへ吹っ飛ぶか（1以上） */
   knockbacks: number;
+  /** 範囲攻撃なら true（射程内の相手全員に当たる）。JSON で省略すると false（単体攻撃） */
+  areaAttack: boolean;
 }
 
 /** 味方ユニット */
@@ -77,11 +79,28 @@ export interface BattleConfig {
   wallet: {
     /** バトル開始時のお金 */
     startMoney: number;
-    /** お金の上限 */
-    max: number;
-    /** 1秒あたりに増えるお金 */
-    perSecond: number;
+    /** レベルごとの設定。先頭がレベル1 */
+    levels: WalletLevel[];
   };
+  /** 城の大砲 */
+  cannon: {
+    /** 溜まるまでの時間（秒） */
+    chargeTime: number;
+    /** 当たった敵に与えるダメージ */
+    damage: number;
+    /** 自分の城の前から、どこまで届くか（px） */
+    range: number;
+  };
+}
+
+/** お金のレベル1段ぶんの設定 */
+export interface WalletLevel {
+  /** お金の上限 */
+  max: number;
+  /** 1秒あたりに増えるお金 */
+  perSecond: number;
+  /** 次のレベルに上げる費用。最後のレベルでは undefined */
+  upgradeCost?: number;
 }
 
 /** 読み込んで検証済みのゲームデータ一式 */
