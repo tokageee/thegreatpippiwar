@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import type { UnitData } from '../data/types';
 import { fitText } from './fitText';
+import type { UnitHint } from './unitInfo';
 
 export const SPAWN_BUTTON_WIDTH = 170;
 export const SPAWN_BUTTON_HEIGHT = 100;
@@ -8,12 +9,6 @@ const GAUGE_HEIGHT = 8;
 /** ボタンの中の文字が使える横幅（左右に余白を残す） */
 const TEXT_WIDTH = SPAWN_BUTTON_WIDTH - 16;
 
-/** ボタンに小さく出す補足（「◯◯に強い」など） */
-export interface SpawnButtonHint {
-  text: string;
-  /** 文字の色（"#rrggbb"） */
-  color: string;
-}
 
 /**
  * ユニットを出撃させるボタン（画面下に固定）。
@@ -40,7 +35,7 @@ export class SpawnButton {
     y: number,
     unit: UnitData,
     onPress: (unit: UnitData) => boolean,
-    hint?: SpawnButtonHint,
+    hint?: UnitHint,
   ) {
     this.unit = unit;
 

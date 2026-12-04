@@ -11,8 +11,9 @@ import {
   SPAWN_BUTTON_HEIGHT,
   SPAWN_BUTTON_WIDTH,
   SpawnButton,
-  type SpawnButtonHint,
 } from '../ui/SpawnButton';
+import { strongAgainstHint } from '../ui/unitInfo';
+import { getLineup } from '../meta/lineup';
 import { showResultOverlay, type ResultButton } from '../ui/ResultOverlay';
 import { showError } from '../ui/showError';
 import { isUnlocked, markCleared } from '../meta/progress';
@@ -22,8 +23,6 @@ import type { EnemyData, GameData, StageData, UnitData } from '../data/types';
 
 /** 矢印キーでスクロールする速さ（px/秒） */
 const KEY_SCROLL_SPEED = 800;
-/** 出撃ボタンの最大数 */
-const MAX_LINEUP = 5;
 const BUTTON_GAP = 12;
 /** 出撃ボタンの上端。これより下はボタン置き場なのでドラッグでスクロールしない */
 const BUTTON_TOP = GAME_HEIGHT - SPAWN_BUTTON_HEIGHT - 16;
@@ -277,9 +276,10 @@ export class BattleScene extends Phaser.Scene {
     this.updateMoneyText();
   }
 
-  /** 画面下の出撃ボタン。編成画面（#20）ができるまでは units.json の先頭から並べる */
+  /** 画面下の出撃ボタン。編成画面で決めた順に並べる */
   private createSpawnButtons(): void {
-    const lineup = [...this.gameData.units.values()].slice(0, MAX_LINEUP);
+    const units = this.gameData.units;
+    const lineup = getLineup([...units.keys()]).flatMap((id) => units.get(id) ?? []);
     const totalWidth =
       lineup.length * SPAWN_BUTTON_WIDTH + (lineup.length - 1) * BUTTON_GAP;
     const left = (GAME_WIDTH - totalWidth) / 2;
@@ -291,23 +291,9 @@ export class BattleScene extends Phaser.Scene {
           BUTTON_TOP,
           unit,
           (u) => this.spawnPlayerUnit(u),
-          this.strongAgainstHint(unit),
+          strongAgainstHint(unit, this.gameData.traits),
         ),
     );
-  }
-
-  /**
-   * 出撃ボタンに出す「◯◯に強い」。相性（traitBonuses）か、属性限定の特殊能力がある属性を並べる。
-   * なければ undefined
-   */
-  private strongAgainstHint(unit: UnitData): SpawnButtonHint | undefined {
-    const ids = new Set([
-      ...unit.traitBonuses.flatMap((b) => b.traits),
-      ...unit.effects.flatMap((e) => e.traits),
-    ]);
-    const traits = [...ids].flatMap((id) => this.gameData.traits.get(id) ?? []);
-    if (traits.length === 0) return undefined;
-    return { text: `${traits.map((t) => t.name).join('・')}に強い`, color: traits[0].color };
   }
 
   /** お金を払って味方ユニットを自分の城の前に出す。出せたら true */
