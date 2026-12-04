@@ -1,11 +1,12 @@
 import Phaser from 'phaser';
-import { GAME_HEIGHT } from '../config';
+import { GAME_HEIGHT, GAME_WIDTH } from '../config';
 import {
   Battlefield,
   CASTLE_HEIGHT,
   CASTLE_WIDTH,
   GROUND_Y,
 } from '../battle/Battlefield';
+import { Wallet } from '../battle/Wallet';
 import { loadGameData } from '../data/loader';
 import type { GameData, StageData } from '../data/types';
 
@@ -14,13 +15,16 @@ const KEY_SCROLL_SPEED = 800;
 
 /**
  * バトル画面。
- * いまはレーンと両端の城を表示し、横スクロールできるだけ。
+ * レーンと両端の城、時間で溜まるお金を表示する。
  */
 export class BattleScene extends Phaser.Scene {
   private gameData!: GameData;
   private stage!: StageData;
   private field!: Battlefield;
   private cursors?: Phaser.Types.Input.Keyboard.CursorKeys;
+  /** データの読み込みに失敗したときは undefined のまま（update で何もしない） */
+  private wallet?: Wallet;
+  private moneyText!: Phaser.GameObjects.Text;
 
   constructor() {
     super('BattleScene');
@@ -44,6 +48,7 @@ export class BattleScene extends Phaser.Scene {
     }
     this.stage = stage;
     this.field = new Battlefield(stage);
+    this.wallet = new Wallet(this.gameData.battle.wallet);
 
     this.drawGround();
     this.drawCastles();
@@ -52,11 +57,22 @@ export class BattleScene extends Phaser.Scene {
   }
 
   update(_time: number, delta: number): void {
-    if (!this.cursors) return;
-    const cam = this.cameras.main;
-    const step = (KEY_SCROLL_SPEED * delta) / 1000;
-    if (this.cursors.left.isDown) cam.scrollX -= step;
-    if (this.cursors.right.isDown) cam.scrollX += step;
+    if (!this.wallet) return;
+
+    this.wallet.update(delta);
+    this.updateMoneyText();
+
+    if (this.cursors) {
+      const cam = this.cameras.main;
+      const step = (KEY_SCROLL_SPEED * delta) / 1000;
+      if (this.cursors.left.isDown) cam.scrollX -= step;
+      if (this.cursors.right.isDown) cam.scrollX += step;
+    }
+  }
+
+  private updateMoneyText(): void {
+    if (!this.wallet) return;
+    this.moneyText.setText(`お金 ${this.wallet.money} / ${this.wallet.max}`);
   }
 
   /** 地面（レーン） */
@@ -98,6 +114,18 @@ export class BattleScene extends Phaser.Scene {
       })
       .setPadding(8)
       .setScrollFactor(0);
+
+    // お金（右上）
+    this.moneyText = this.add
+      .text(GAME_WIDTH - 16, 16, '', {
+        fontSize: '28px',
+        color: '#ffd700',
+        backgroundColor: '#00000080',
+      })
+      .setOrigin(1, 0)
+      .setPadding(8)
+      .setScrollFactor(0);
+    this.updateMoneyText();
   }
 
   /** カメラと横スクロール操作（ドラッグ・ホイール・矢印キー） */

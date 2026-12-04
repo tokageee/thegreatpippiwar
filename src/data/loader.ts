@@ -1,7 +1,9 @@
 import unitsJson from './units.json';
 import enemiesJson from './enemies.json';
 import stagesJson from './stages.json';
+import battleJson from './battle.json';
 import type {
+  BattleConfig,
   CombatantData,
   EnemyData,
   GameData,
@@ -122,6 +124,21 @@ function parseStage(value: unknown, path: string): StageData {
   };
 }
 
+function parseBattle(value: unknown, path: string): BattleConfig {
+  const o = asObject(value, path);
+  const w = asObject(o.wallet, `${path}.wallet`);
+  const wp = `${path}.wallet`;
+  const wallet = {
+    startMoney: num(w, 'startMoney', wp, { min: 0 }),
+    max: num(w, 'max', wp, { min: 1 }),
+    perSecond: num(w, 'perSecond', wp, { min: 0 }),
+  };
+  if (wallet.startMoney > wallet.max) {
+    throw new DataError(`${wp}.startMoney`, 'max 以下である必要があります');
+  }
+  return { wallet };
+}
+
 /** 配列を id をキーにした Map にする。id が重なっていたらエラー */
 function toMap<T extends { id: string }>(items: T[], file: string): Map<string, T> {
   const map = new Map<string, T>();
@@ -136,6 +153,7 @@ function toMap<T extends { id: string }>(items: T[], file: string): Map<string, 
 
 /** JSON をすべて読み込んで検証する。おかしなところがあれば DataError を投げる */
 export function loadGameData(): GameData {
+  const battle = parseBattle(battleJson, 'battle.json');
   const units = toMap(
     asArray(unitsJson, 'units.json').map((u, i) => parseUnit(u, `units.json[${i}]`)),
     'units.json',
@@ -161,5 +179,5 @@ export function loadGameData(): GameData {
     });
   }
 
-  return { units, enemies, stages };
+  return { battle, units, enemies, stages };
 }

@@ -64,8 +64,22 @@ export interface StageData {
   spawns: SpawnData[];
 }
 
+/** バトル全体の設定（battle.json） */
+export interface BattleConfig {
+  /** お金 */
+  wallet: {
+    /** バトル開始時のお金 */
+    startMoney: number;
+    /** お金の上限 */
+    max: number;
+    /** 1秒あたりに増えるお金 */
+    perSecond: number;
+  };
+}
+
 /** 読み込んで検証済みのゲームデータ一式 */
 export interface GameData {
+  battle: BattleConfig;
   units: Map<string, UnitData>;
   enemies: Map<string, EnemyData>;
   stages: Map<string, StageData>;
