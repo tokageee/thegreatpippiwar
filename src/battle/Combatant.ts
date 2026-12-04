@@ -12,9 +12,15 @@ const HP_BAR_WIDTH = 40;
 const HP_BAR_HEIGHT = 5;
 
 /** ノックバックで下がる距離（px）と時間（ミリ秒）、跳ねる高さ（px） */
-const KNOCKBACK_DISTANCE = 70;
+const KNOCKBACK_DISTANCE = 90;
 const KNOCKBACK_DURATION = 450;
-const KNOCKBACK_HOP = 25;
+const KNOCKBACK_HOP = 40;
+/** 倒されたときは、ふつうのノックバックの何倍吹っ飛ぶか（距離・高さ・時間） */
+const DEATH_DISTANCE_SCALE = 2;
+const DEATH_HOP_SCALE = 3;
+const DEATH_DURATION_SCALE = 1.5;
+/** 倒されて吹っ飛ぶあいだに回る角度（度） */
+const DEATH_SPIN = 540;
 
 const COLORS: Record<Side, number> = {
   player: 0x3b82f6,
@@ -175,10 +181,16 @@ export class Combatant implements Target {
       .map(({ t }) => t);
   }
 
+  /** 今のノックバックにかかる時間（倒されたときは長め） */
+  private get knockbackDuration(): number {
+    return KNOCKBACK_DURATION * (this.dying ? DEATH_DURATION_SCALE : 1);
+  }
+
   private updateKnockback(deltaMs: number): void {
     const back = -directionOf(this.side);
-    this.moveBy(back * KNOCKBACK_DISTANCE * (deltaMs / KNOCKBACK_DURATION));
-    if (this.stateElapsed >= KNOCKBACK_DURATION) {
+    const distance = KNOCKBACK_DISTANCE * (this.dying ? DEATH_DISTANCE_SCALE : 1);
+    this.moveBy(back * distance * (deltaMs / this.knockbackDuration));
+    if (this.stateElapsed >= this.knockbackDuration) {
       if (this.dying) this.die();
       else this.setState('walk');
     }
@@ -200,11 +212,12 @@ export class Combatant implements Target {
 
   private syncView(): void {
     if (this.state === 'dead') return;
-    // ノックバック中は放物線を描いて跳ねる
+    // ノックバック中は放物線を描いて跳ねる。倒されたときは高く跳ねて回る
+    const t =
+      this.state === 'knockback' ? Math.min(1, this.stateElapsed / this.knockbackDuration) : 0;
     const hop =
-      this.state === 'knockback'
-        ? Math.sin(Math.PI * Math.min(1, this.stateElapsed / KNOCKBACK_DURATION)) * KNOCKBACK_HOP
-        : 0;
+      Math.sin(Math.PI * t) * KNOCKBACK_HOP * (this.dying ? DEATH_HOP_SCALE : 1);
+    this.body.angle = this.dying ? -directionOf(this.side) * DEATH_SPIN * t : 0;
     const left = this.x - HP_BAR_WIDTH / 2;
     const barY = GROUND_Y - BODY_HEIGHT - 10 - hop;
 
@@ -219,7 +232,7 @@ export class Combatant implements Target {
     this.body.setFillStyle(
       this.dying ? 0x6b7280 : charging ? ATTACK_COLORS[this.side] : COLORS[this.side],
     );
-    this.body.setAlpha(this.dying ? 1 - this.stateElapsed / KNOCKBACK_DURATION : 1);
+    this.body.setAlpha(this.dying ? 1 - t * t : 1);
   }
 
   /** 受けたダメージを数字で一瞬表示する */
