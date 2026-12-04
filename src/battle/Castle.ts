@@ -52,6 +52,10 @@ export class Castle implements Target {
     return this.hp > 0;
   }
 
+  get isTargetable(): boolean {
+    return this.isAlive;
+  }
+
   /** 残りHPの割合（0〜100） */
   get hpPercent(): number {
     return (this.hp / this.maxHp) * 100;

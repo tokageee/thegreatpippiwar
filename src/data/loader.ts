@@ -10,6 +10,7 @@ import type {
   SpawnData,
   StageData,
   UnitData,
+  WalletLevel,
 } from './types';
 
 /** データの書き間違いを見つけたときに投げるエラー。どのファイルのどこかを示す */
@@ -63,6 +64,16 @@ function num(
   return v;
 }
 
+/** 省略できる true / false。省略時は fallback */
+function optionalBool(o: Obj, key: string, path: string, fallback: boolean): boolean {
+  const v = o[key];
+  if (v === undefined) return fallback;
+  if (typeof v !== 'boolean') {
+    throw new DataError(`${path}.${key}`, `true か false である必要があります（今の値: ${JSON.stringify(v)}）`);
+  }
+  return v;
+}
+
 function parseCombatant(o: Obj, path: string): CombatantData {
   const data: CombatantData = {
     id: str(o, 'id', path),
@@ -74,6 +85,7 @@ function parseCombatant(o: Obj, path: string): CombatantData {
     attackInterval: num(o, 'attackInterval', path, { min: 0.1 }),
     attackWindup: num(o, 'attackWindup', path, { min: 0 }),
     knockbacks: num(o, 'knockbacks', path, { min: 1, integer: true }),
+    areaAttack: optionalBool(o, 'areaAttack', path, false),
   };
   if (data.attackWindup > data.attackInterval) {
     throw new DataError(`${path}.attackWindup`, 'attackInterval 以下である必要があります');
@@ -135,17 +147,38 @@ function parseBattle(value: unknown, path: string): BattleConfig {
   const o = asObject(value, path);
   const w = asObject(o.wallet, `${path}.wallet`);
   const wp = `${path}.wallet`;
-  const wallet = {
-    startMoney: num(w, 'startMoney', wp, { min: 0 }),
-    max: num(w, 'max', wp, { min: 1 }),
-    perSecond: num(w, 'perSecond', wp, { min: 0 }),
-  };
-  if (wallet.startMoney > wallet.max) {
-    throw new DataError(`${wp}.startMoney`, 'max 以下である必要があります');
+  const rawLevels = asArray(w.levels, `${wp}.levels`);
+  if (rawLevels.length === 0) {
+    throw new DataError(`${wp}.levels`, '1つ以上必要です');
   }
+  const levels: WalletLevel[] = rawLevels.map((v, i) => {
+    const lp = `${wp}.levels[${i}]`;
+    const lo = asObject(v, lp);
+    const level: WalletLevel = {
+      max: num(lo, 'max', lp, { min: 1 }),
+      perSecond: num(lo, 'perSecond', lp, { min: 0 }),
+    };
+    // 最後以外のレベルには、次に上げる費用が必要
+    if (i < rawLevels.length - 1) {
+      level.upgradeCost = num(lo, 'upgradeCost', lp, { min: 0, integer: true });
+    }
+    return level;
+  });
+  const startMoney = num(w, 'startMoney', wp, { min: 0 });
+  if (startMoney > levels[0].max) {
+    throw new DataError(`${wp}.startMoney`, 'レベル1の max 以下である必要があります');
+  }
+
+  const c = asObject(o.cannon, `${path}.cannon`);
+  const cp = `${path}.cannon`;
   return {
     playerCastleHp: num(o, 'playerCastleHp', path, { min: 1 }),
-    wallet,
+    wallet: { startMoney, levels },
+    cannon: {
+      chargeTime: num(c, 'chargeTime', cp, { min: 1 }),
+      damage: num(c, 'damage', cp, { min: 0 }),
+      range: num(c, 'range', cp, { min: 1 }),
+    },
   };
 }
 

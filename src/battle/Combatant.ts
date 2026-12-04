@@ -11,17 +11,28 @@ const BODY_HEIGHT = 60;
 const HP_BAR_WIDTH = 40;
 const HP_BAR_HEIGHT = 5;
 
+/** ノックバックで下がる距離（px）と時間（ミリ秒）、跳ねる高さ（px） */
+const KNOCKBACK_DISTANCE = 70;
+const KNOCKBACK_DURATION = 450;
+const KNOCKBACK_HOP = 25;
+
 const COLORS: Record<Side, number> = {
   player: 0x3b82f6,
   enemy: 0xdc2626,
 };
-/** 攻撃中（溜め〜攻撃）の色 */
+/** 攻撃の溜め中の色 */
 const ATTACK_COLORS: Record<Side, number> = {
   player: 0x93c5fd,
   enemy: 0xfca5a5,
 };
 
-type State = 'walk' | 'attack' | 'dead';
+type State = 'walk' | 'attack' | 'knockback' | 'dead';
+
+/** 動ける範囲（両方の城の前面のあいだ） */
+export interface MoveBounds {
+  minX: number;
+  maxX: number;
+}
 
 /**
  * 戦場にいる1体（味方ユニット・敵の共通部分）。
@@ -29,7 +40,10 @@ type State = 'walk' | 'attack' | 'dead';
  * 動き方：
  * - 歩く：前方の一番近い相手（ユニットか城）が射程に入るまで進む
  * - 攻撃：止まって攻撃を始め、溜め時間（attackWindup）のあとにダメージを与える。
+ *         単体攻撃は一番前の相手だけ、範囲攻撃（areaAttack）は射程内の全員に当たる。
  *         攻撃間隔（attackInterval）が過ぎたら、相手がまだ射程内なら次の攻撃、いなければまた歩く
+ * - ノックバック：最大HP ÷ knockbacks のダメージを受けるたびに後ろへ吹っ飛ぶ。
+ *         そのあいだは攻撃が中断され、攻撃も受けない。倒されるときも吹っ飛んでから消える
  */
 export class Combatant implements Target {
   readonly data: CombatantData;
@@ -38,22 +52,32 @@ export class Combatant implements Target {
   x: number;
   private hp: number;
   private state: State = 'walk';
-  /** 攻撃を始めてからの経過時間（ミリ秒） */
-  private attackElapsed = 0;
+  /** HPが0になり、最後のノックバックが終わったら消える */
+  private dying = false;
+  /** 攻撃を始めてから／ノックバックを始めてからの経過時間（ミリ秒） */
+  private stateElapsed = 0;
   /** 今回の攻撃でもうダメージを与えたか */
   private attackHit = false;
 
   private readonly scene: Phaser.Scene;
+  private readonly bounds: MoveBounds;
   private readonly body: Phaser.GameObjects.Rectangle;
   private readonly hpBarBg: Phaser.GameObjects.Rectangle;
   private readonly hpBar: Phaser.GameObjects.Rectangle;
   private readonly label: Phaser.GameObjects.Text;
 
-  constructor(scene: Phaser.Scene, data: CombatantData, side: Side, x: number) {
+  constructor(
+    scene: Phaser.Scene,
+    data: CombatantData,
+    side: Side,
+    x: number,
+    bounds: MoveBounds,
+  ) {
     this.scene = scene;
     this.data = data;
     this.side = side;
     this.x = x;
+    this.bounds = bounds;
     this.hp = data.hp;
 
     this.body = scene.add
@@ -72,41 +96,43 @@ export class Combatant implements Target {
       .setOrigin(0.5, 1);
   }
 
-  get isAlive(): boolean {
-    return this.state !== 'dead';
+  get isTargetable(): boolean {
+    return this.state === 'walk' || this.state === 'attack';
+  }
+
+  /** 消えた（もう戦場にいない）なら true */
+  get isGone(): boolean {
+    return this.state === 'dead';
   }
 
   /**
    * 毎フレーム呼ぶ。
-   * @param opponents 相手側のユニットと城（生きているもの）
+   * @param opponents 相手側のユニットと城
    */
   update(deltaMs: number, opponents: readonly Target[]): void {
     if (this.state === 'dead') return;
+    this.stateElapsed += deltaMs;
 
-    if (this.state === 'walk') {
-      if (this.findTargetInRange(opponents)) {
+    if (this.state === 'knockback') {
+      this.updateKnockback(deltaMs);
+    } else if (this.state === 'walk') {
+      if (this.targetsInRange(opponents).length > 0) {
         this.startAttack();
       } else {
-        this.x += directionOf(this.side) * this.data.speed * (deltaMs / 1000);
+        this.moveBy(directionOf(this.side) * this.data.speed * (deltaMs / 1000));
       }
-    }
-
-    if (this.state === 'attack') {
-      this.attackElapsed += deltaMs;
-
-      // 溜め時間が終わったらダメージ。そのとき射程内にいる一番近い相手に当たる（単体攻撃）
-      if (!this.attackHit && this.attackElapsed >= this.data.attackWindup * 1000) {
+    } else if (this.state === 'attack') {
+      // 溜め時間が終わったらダメージ
+      if (!this.attackHit && this.stateElapsed >= this.data.attackWindup * 1000) {
         this.attackHit = true;
-        this.findTargetInRange(opponents)?.takeDamage(this.data.attack);
+        const targets = this.targetsInRange(opponents);
+        const hits = this.data.areaAttack ? targets : targets.slice(0, 1);
+        for (const t of hits) t.takeDamage(this.data.attack);
       }
-
       // 攻撃間隔が過ぎたら、次の攻撃か、また歩くか
-      if (this.attackElapsed >= this.data.attackInterval * 1000) {
-        if (this.findTargetInRange(opponents)) {
-          this.startAttack();
-        } else {
-          this.state = 'walk';
-        }
+      if (this.stateElapsed >= this.data.attackInterval * 1000) {
+        if (this.targetsInRange(opponents).length > 0) this.startAttack();
+        else this.setState('walk');
       }
     }
 
@@ -114,49 +140,86 @@ export class Combatant implements Target {
   }
 
   takeDamage(amount: number): void {
-    if (this.state === 'dead') return;
-    this.hp -= amount;
+    if (!this.isTargetable) return;
+
+    // 最大HP を knockbacks 等分した区切りを、今回のダメージでまたいだらノックバック
+    const step = this.data.hp / this.data.knockbacks;
+    const before = Math.floor((this.data.hp - this.hp) / step);
+    this.hp = Math.max(0, this.hp - amount);
+    const after = Math.floor((this.data.hp - this.hp) / step);
     this.showDamage(amount);
+
     if (this.hp <= 0) {
-      this.hp = 0;
-      this.die();
+      this.dying = true;
+      this.knockback();
+    } else if (after > before) {
+      this.knockback();
     }
   }
 
-  /** 前方で一番近い相手。射程外なら undefined */
-  private findTargetInRange(opponents: readonly Target[]): Target | undefined {
+  /** 後ろへ吹っ飛ばす（ダメージによるもの以外に、大砲や特殊能力からも呼ぶ） */
+  knockback(): void {
+    if (this.state === 'dead') return;
+    this.setState('knockback');
+  }
+
+  /** 射程内の相手を、前にいる順に並べて返す */
+  private targetsInRange(opponents: readonly Target[]): Target[] {
     const dir = directionOf(this.side);
-    let nearest: Target | undefined;
-    let nearestDistance = Infinity;
-    for (const t of opponents) {
-      if (!t.isAlive) continue;
-      // 進む向きに測った距離。少し後ろ（重なっている）相手も対象にする
-      const d = (t.x - this.x) * dir;
-      if (d < -BODY_WIDTH) continue;
-      if (d < nearestDistance) {
-        nearest = t;
-        nearestDistance = d;
-      }
+    return opponents
+      .filter((t) => t.isTargetable)
+      .map((t) => ({ t, d: (t.x - this.x) * dir }))
+      // 少し後ろ（重なっている）相手も対象にする
+      .filter(({ d }) => d >= -BODY_WIDTH && d <= this.data.range)
+      .sort((a, b) => a.d - b.d)
+      .map(({ t }) => t);
+  }
+
+  private updateKnockback(deltaMs: number): void {
+    const back = -directionOf(this.side);
+    this.moveBy(back * KNOCKBACK_DISTANCE * (deltaMs / KNOCKBACK_DURATION));
+    if (this.stateElapsed >= KNOCKBACK_DURATION) {
+      if (this.dying) this.die();
+      else this.setState('walk');
     }
-    return nearestDistance <= this.data.range ? nearest : undefined;
+  }
+
+  private moveBy(dx: number): void {
+    this.x = Phaser.Math.Clamp(this.x + dx, this.bounds.minX, this.bounds.maxX);
   }
 
   private startAttack(): void {
-    this.state = 'attack';
-    this.attackElapsed = 0;
+    this.setState('attack');
     this.attackHit = false;
   }
 
+  private setState(state: State): void {
+    this.state = state;
+    this.stateElapsed = 0;
+  }
+
   private syncView(): void {
+    if (this.state === 'dead') return;
+    // ノックバック中は放物線を描いて跳ねる
+    const hop =
+      this.state === 'knockback'
+        ? Math.sin(Math.PI * Math.min(1, this.stateElapsed / KNOCKBACK_DURATION)) * KNOCKBACK_HOP
+        : 0;
     const left = this.x - HP_BAR_WIDTH / 2;
-    this.body.x = this.x;
-    this.hpBarBg.x = left;
-    this.hpBar.x = left;
-    this.label.x = this.x;
-    this.hpBar.scaleX = Math.max(0, this.hp / this.data.hp);
-    // 溜め中は色を薄くして、攻撃しようとしているのが分かるようにする
+    const barY = GROUND_Y - BODY_HEIGHT - 10 - hop;
+
+    this.body.setPosition(this.x, GROUND_Y - hop);
+    this.hpBarBg.setPosition(left, barY);
+    this.hpBar.setPosition(left, barY);
+    this.label.setPosition(this.x, barY - 2);
+    this.hpBar.scaleX = this.hp / this.data.hp;
+
+    // 溜め中は色を薄く、倒されて吹っ飛んでいるあいだは灰色
     const charging = this.state === 'attack' && !this.attackHit;
-    this.body.setFillStyle(charging ? ATTACK_COLORS[this.side] : COLORS[this.side]);
+    this.body.setFillStyle(
+      this.dying ? 0x6b7280 : charging ? ATTACK_COLORS[this.side] : COLORS[this.side],
+    );
+    this.body.setAlpha(this.dying ? 1 - this.stateElapsed / KNOCKBACK_DURATION : 1);
   }
 
   /** 受けたダメージを数字で一瞬表示する */
