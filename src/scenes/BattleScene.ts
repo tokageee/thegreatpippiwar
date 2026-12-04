@@ -1,8 +1,9 @@
 import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { Battlefield, GROUND_Y } from '../battle/Battlefield';
+import { Cannon } from '../battle/Cannon';
 import { Castle } from '../battle/Castle';
-import { Combatant } from '../battle/Combatant';
+import { Combatant, type MoveBounds } from '../battle/Combatant';
 import { EnemySpawner } from '../battle/EnemySpawner';
 import type { Target } from '../battle/Target';
 import { Wallet } from '../battle/Wallet';
@@ -12,6 +13,7 @@ import {
   SpawnButton,
 } from '../ui/SpawnButton';
 import { showResultOverlay } from '../ui/ResultOverlay';
+import { HUD_BUTTON_WIDTH, HudButton } from '../ui/HudButton';
 import { loadGameData } from '../data/loader';
 import type { EnemyData, GameData, StageData, UnitData } from '../data/types';
 
@@ -43,6 +45,9 @@ export class BattleScene extends Phaser.Scene {
   private playerUnits: Combatant[] = [];
   private enemies: Combatant[] = [];
   private spawner!: EnemySpawner;
+  private cannon!: Cannon;
+  private walletButton!: HudButton;
+  private cannonButton!: HudButton;
   /** 勝敗が決まったら true。以後バトルを進めない */
   private finished = false;
 
@@ -79,11 +84,13 @@ export class BattleScene extends Phaser.Scene {
 
     this.drawGround();
     this.createCastles();
+    this.cannon = new Cannon(this, this.gameData.battle.cannon, this.field.playerCastleFront);
     this.spawner = new EnemySpawner(stage.spawns, this.gameData.enemies, (e) =>
       this.spawnEnemy(e),
     );
     this.drawHud();
     this.createSpawnButtons();
+    this.createSideButtons();
     this.setupCamera();
   }
 
@@ -93,6 +100,8 @@ export class BattleScene extends Phaser.Scene {
     this.wallet.update(delta);
     this.updateMoneyText();
     for (const b of this.spawnButtons) b.update(delta, this.wallet.money);
+    this.cannon.update(delta);
+    this.updateSideButtons();
 
     this.spawner.update(delta, this.enemyCastle.hpPercent);
     this.updateCombat(delta);
@@ -146,8 +155,8 @@ export class BattleScene extends Phaser.Scene {
     const enemyTargets: Target[] = [...this.enemies, this.enemyCastle];
     for (const u of this.playerUnits) u.update(delta, enemyTargets);
     for (const e of this.enemies) e.update(delta, playerTargets);
-    this.playerUnits = this.playerUnits.filter((u) => u.isAlive);
-    this.enemies = this.enemies.filter((e) => e.isAlive);
+    this.playerUnits = this.playerUnits.filter((u) => !u.isGone);
+    this.enemies = this.enemies.filter((e) => !e.isGone);
   }
 
   /** どちらかの城が壊れたら勝敗を表示する */
@@ -163,7 +172,9 @@ export class BattleScene extends Phaser.Scene {
 
   /** 敵を敵の城の前に出す */
   private spawnEnemy(enemy: EnemyData): void {
-    this.enemies.push(new Combatant(this, enemy, 'enemy', this.field.enemyCastleFront));
+    this.enemies.push(
+      new Combatant(this, enemy, 'enemy', this.field.enemyCastleFront, this.moveBounds),
+    );
   }
 
   /** 画面に固定して表示する情報（スクロールしても動かない） */
@@ -211,9 +222,45 @@ export class BattleScene extends Phaser.Scene {
   /** お金を払って味方ユニットを自分の城の前に出す。出せたら true */
   private spawnPlayerUnit(unit: UnitData): boolean {
     if (!this.wallet?.spend(unit.cost)) return false;
-    const c = new Combatant(this, unit, 'player', this.field.playerCastleFront);
+    const c = new Combatant(this, unit, 'player', this.field.playerCastleFront, this.moveBounds);
     this.playerUnits.push(c);
     return true;
+  }
+
+  /** ユニット・敵が動ける範囲（両方の城の前面のあいだ） */
+  private get moveBounds(): MoveBounds {
+    return { minX: this.field.enemyCastleFront, maxX: this.field.playerCastleFront };
+  }
+
+  /** 左下：お金のレベルアップ、右下：大砲 */
+  private createSideButtons(): void {
+    this.walletButton = new HudButton(this, 16, BUTTON_TOP, 0xfde68a, () => {
+      this.wallet?.upgrade();
+    });
+    this.cannonButton = new HudButton(
+      this,
+      GAME_WIDTH - 16 - HUD_BUTTON_WIDTH,
+      BUTTON_TOP,
+      0xfca5a5,
+      () => this.cannon.fire(this.enemies),
+    );
+    this.updateSideButtons();
+  }
+
+  private updateSideButtons(): void {
+    if (!this.wallet) return;
+    const cost = this.wallet.upgradeCost;
+    this.walletButton.set(
+      `お金 Lv.${this.wallet.level}`,
+      cost === undefined ? 'MAX' : `↑ ${cost}`,
+      this.wallet.canUpgrade(),
+    );
+    this.cannonButton.set(
+      '大砲',
+      this.cannon.isReady ? '発射OK!' : `${Math.floor(this.cannon.progress * 100)}%`,
+      this.cannon.isReady,
+      this.cannon.progress,
+    );
   }
 
   /** カメラと横スクロール操作（ドラッグ・ホイール・矢印キー） */

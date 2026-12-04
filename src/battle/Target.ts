@@ -6,7 +6,8 @@ export interface Target {
   readonly side: Side;
   /** 位置（x 座標）。ユニットは足元の中心、城は前面 */
   readonly x: number;
-  readonly isAlive: boolean;
+  /** いま攻撃の対象にできるか（倒された・ノックバック中は false） */
+  readonly isTargetable: boolean;
   takeDamage(amount: number): void;
 }
 

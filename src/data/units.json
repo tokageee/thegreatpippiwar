@@ -24,5 +24,19 @@
     "knockbacks": 2,
     "cost": 150,
     "cooldown": 6
+  },
+  {
+    "id": "sweeper",
+    "name": "なぎはらい（仮）",
+    "hp": 250,
+    "attack": 20,
+    "range": 110,
+    "speed": 40,
+    "attackInterval": 2,
+    "attackWindup": 0.6,
+    "knockbacks": 3,
+    "areaAttack": true,
+    "cost": 200,
+    "cooldown": 8
   }
 ]
