@@ -110,6 +110,8 @@ export interface StageData {
   length: number;
   /** 敵の城のHP */
   enemyCastleHp: number;
+  /** クリアしたときにもらえる経験値（何度クリアしてももらえる） */
+  clearXp: number;
   /** 敵の出現ルール */
   spawns: SpawnData[];
 }
@@ -134,6 +136,58 @@ export interface BattleConfig {
     /** 自分の城の前から、どこまで届くか（px） */
     range: number;
   };
+  /** ユニットのレベル（経験値で強化する） */
+  unitLevel: UnitLevelConfig;
+}
+
+/** レベルを上げるのにかかる経験値の決め方（ユニットと強化項目で共通） */
+export interface LevelCost {
+  /** 最大レベル */
+  maxLevel: number;
+  /** Lv.1 → Lv.2 に上げる経験値 */
+  costBase: number;
+  /** レベルが1上がるごとに、次に上げる経験値がいくら増えるか */
+  costPerLevel: number;
+}
+
+/**
+ * 強化項目の種類（powerups.json の id）。
+ * 大砲の威力・射程・チャージ時間、財布の最大・増える速さ、撃破ボーナス、生産スピード、経験値
+ */
+export const POWER_UP_IDS = [
+  'cannonDamage',
+  'cannonRange',
+  'cannonCharge',
+  'walletMax',
+  'walletIncome',
+  'killReward',
+  'unitCooldown',
+  'xpGain',
+] as const;
+export type PowerUpId = (typeof POWER_UP_IDS)[number];
+
+/**
+ * 強化項目1つぶん（powerups.json）。
+ * 効果の倍率 ＝ 1 ＋ perLevel ×（レベル − 1）
+ */
+export interface PowerUpData extends LevelCost {
+  id: PowerUpId;
+  /** 画面に出す名前 */
+  name: string;
+  /** 何が良くなるかの説明 */
+  description: string;
+  /** 1レベルごとの倍率の増減（0.1 なら +10%、-0.05 なら −5%） */
+  perLevel: number;
+}
+
+/**
+ * ユニットのレベルの設定。
+ * HP・攻撃力 ＝ 元の値 ×（1 ＋ statGrowth ×（レベル − 1））
+ * 次のレベルに上げる経験値 ＝ costBase ＋ costPerLevel ×（今のレベル − 1）
+ */
+export interface UnitLevelConfig extends LevelCost {
+  /** 1レベルごとに HP・攻撃力が元の値の何倍ぶん増えるか（0.2 なら +20%） */
+  statGrowth: number;
 }
 
 /** お金のレベル1段ぶんの設定 */
@@ -149,6 +203,8 @@ export interface WalletLevel {
 /** 読み込んで検証済みのゲームデータ一式 */
 export interface GameData {
   battle: BattleConfig;
+  /** 強化項目（powerups.json の並び順。POWER_UP_IDS がすべてそろっている） */
+  powerUps: Map<PowerUpId, PowerUpData>;
   traits: Map<string, TraitData>;
   units: Map<string, UnitData>;
   enemies: Map<string, EnemyData>;

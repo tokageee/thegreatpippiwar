@@ -3,6 +3,7 @@ import { GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { loadGameData } from '../data/loader';
 import type { StageData } from '../data/types';
 import { isCleared, isUnlocked } from '../meta/progress';
+import { getXp } from '../meta/upgrade';
 import { fitText } from '../ui/fitText';
 import { showError } from '../ui/showError';
 import type { BattleSceneData } from './BattleScene';
@@ -57,21 +58,30 @@ export class StageSelectScene extends Phaser.Scene {
     stages.forEach((stage, i) =>
       this.createCard(stage, i, stages.length, isUnlocked(ids, i)),
     );
-    this.createFormationButton();
+    // 画面下に「編成」「強化」、右上に経験値
+    this.menuButton(GAME_WIDTH / 2 - 160, '編成', 'FormationScene');
+    this.menuButton(GAME_WIDTH / 2 + 160, '強化', 'UpgradeScene');
+    this.add
+      .text(GAME_WIDTH - 16, 16, `経験値 ${getXp()}`, {
+        fontSize: '26px',
+        color: '#ffffff',
+        backgroundColor: '#00000080',
+      })
+      .setOrigin(1, 0)
+      .setPadding(8);
   }
 
-  /** 画面下の「編成」ボタン。編成画面へ */
-  private createFormationButton(): void {
-    const x = GAME_WIDTH / 2;
+  /** 画面下のボタン。押すと sceneKey の画面へ */
+  private menuButton(x: number, label: string, sceneKey: string): void {
     const y = GAME_HEIGHT - 70;
     const bg = this.add
       .rectangle(x, y, 280, 70, 0xfde68a)
       .setStrokeStyle(3, 0x000000)
       .setInteractive({ useHandCursor: true });
-    this.add.text(x, y, '編成', { fontSize: '30px', color: '#000000', fontStyle: 'bold' }).setOrigin(0.5);
+    this.add.text(x, y, label, { fontSize: '30px', color: '#000000', fontStyle: 'bold' }).setOrigin(0.5);
     bg.on('pointerover', () => bg.setFillStyle(0xfcd34d));
     bg.on('pointerout', () => bg.setFillStyle(0xfde68a));
-    bg.on('pointerdown', () => this.scene.start('FormationScene'));
+    bg.on('pointerdown', () => this.scene.start(sceneKey));
   }
 
   /**

@@ -28,6 +28,7 @@ export class SpawnButton {
    * @param x, y ボタンの左上（画面上の座標）
    * @param onPress 押されたときに呼ばれる。出撃できたら true を返す
    * @param hint 名前の下に小さく出す補足（省略可）
+   * @param level ユニットのレベル。左下に小さく出す（省略可）
    */
   constructor(
     scene: Phaser.Scene,
@@ -36,6 +37,7 @@ export class SpawnButton {
     unit: UnitData,
     onPress: (unit: UnitData) => boolean,
     hint?: UnitHint,
+    level?: number,
   ) {
     this.unit = unit;
 
@@ -66,6 +68,18 @@ export class SpawnButton {
     fitText(name, TEXT_WIDTH);
     fitText(cost, TEXT_WIDTH);
     this.parts = [this.bg, name, cost, this.gauge];
+    // レベルは名前に重ならないよう左下（再生産ゲージの上）に
+    if (level !== undefined) {
+      this.parts.push(
+        scene.add
+          .text(x + 6, y + SPAWN_BUTTON_HEIGHT - GAUGE_HEIGHT - 2, `Lv.${level}`, {
+            fontSize: '13px',
+            color: '#1d4ed8',
+            fontStyle: 'bold',
+          })
+          .setOrigin(0, 1),
+      );
+    }
     if (hint) {
       const hintText = scene.add
         .text(x + SPAWN_BUTTON_WIDTH / 2, y + 48, hint.text, {

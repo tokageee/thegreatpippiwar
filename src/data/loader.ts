@@ -3,6 +3,8 @@ import enemiesJson from './enemies.json';
 import stagesJson from './stages.json';
 import battleJson from './battle.json';
 import traitsJson from './traits.json';
+import powerUpsJson from './powerups.json';
+import { POWER_UP_IDS } from './types';
 import type {
   AttackEffect,
   BattleConfig,
@@ -10,11 +12,14 @@ import type {
   EffectKind,
   EnemyData,
   GameData,
+  PowerUpData,
+  PowerUpId,
   SpawnData,
   StageData,
   TraitBonus,
   TraitData,
   UnitData,
+  UnitLevelConfig,
   WalletLevel,
 } from './types';
 
@@ -229,6 +234,7 @@ function parseStage(value: unknown, path: string): StageData {
     name: str(o, 'name', path),
     length: num(o, 'length', path, { min: 400 }),
     enemyCastleHp: num(o, 'enemyCastleHp', path, { min: 1 }),
+    clearXp: num(o, 'clearXp', path, { min: 0, integer: true }),
     spawns: asArray(o.spawns, `${path}.spawns`).map((s, i) =>
       parseSpawn(s, `${path}.spawns[${i}]`),
     ),
@@ -263,6 +269,14 @@ function parseBattle(value: unknown, path: string): BattleConfig {
 
   const c = asObject(o.cannon, `${path}.cannon`);
   const cp = `${path}.cannon`;
+  const l = asObject(o.unitLevel, `${path}.unitLevel`);
+  const lp = `${path}.unitLevel`;
+  const unitLevel: UnitLevelConfig = {
+    maxLevel: num(l, 'maxLevel', lp, { min: 1, integer: true }),
+    statGrowth: num(l, 'statGrowth', lp, { min: 0 }),
+    costBase: num(l, 'costBase', lp, { min: 0, integer: true }),
+    costPerLevel: num(l, 'costPerLevel', lp, { min: 0, integer: true }),
+  };
   return {
     playerCastleHp: num(o, 'playerCastleHp', path, { min: 1 }),
     wallet: { startMoney, levels },
@@ -271,7 +285,30 @@ function parseBattle(value: unknown, path: string): BattleConfig {
       damage: num(c, 'damage', cp, { min: 0 }),
       range: num(c, 'range', cp, { min: 1 }),
     },
+    unitLevel,
   };
+}
+
+function parsePowerUp(value: unknown, path: string): PowerUpData {
+  const o = asObject(value, path);
+  const id = str(o, 'id', path);
+  if (!(POWER_UP_IDS as readonly string[]).includes(id)) {
+    throw new DataError(`${path}.id`, `${POWER_UP_IDS.join(' / ')} のどれかである必要があります（今の値: "${id}"）`);
+  }
+  const data: PowerUpData = {
+    id: id as PowerUpId,
+    name: str(o, 'name', path),
+    description: str(o, 'description', path),
+    maxLevel: num(o, 'maxLevel', path, { min: 1, integer: true }),
+    perLevel: num(o, 'perLevel', path),
+    costBase: num(o, 'costBase', path, { min: 0, integer: true }),
+    costPerLevel: num(o, 'costPerLevel', path, { min: 0, integer: true }),
+  };
+  // 下げる項目（チャージ時間など）で、最大レベルの倍率が 0 以下になると壊れるので止める
+  if (1 + data.perLevel * (data.maxLevel - 1) <= 0) {
+    throw new DataError(`${path}.perLevel`, '最大レベルで倍率が 0 以下になります。perLevel か maxLevel を小さくしてください');
+  }
+  return data;
 }
 
 /** 配列を id をキーにした Map にする。id が重なっていたらエラー */
@@ -289,6 +326,14 @@ function toMap<T extends { id: string }>(items: T[], file: string): Map<string, 
 /** JSON をすべて読み込んで検証する。おかしなところがあれば DataError を投げる */
 export function loadGameData(): GameData {
   const battle = parseBattle(battleJson, 'battle.json');
+  const powerUps = toMap(
+    asArray(powerUpsJson, 'powerups.json').map((p, i) => parsePowerUp(p, `powerups.json[${i}]`)),
+    'powerups.json',
+  ) as Map<PowerUpId, PowerUpData>; // id は parsePowerUp で確かめてある
+  const missing = POWER_UP_IDS.filter((id) => !powerUps.has(id));
+  if (missing.length > 0) {
+    throw new DataError('powerups.json', `${missing.join(', ')} がありません`);
+  }
   // 属性を先に読み込み、ユニット・敵が存在しない属性を書いていないか確かめられるようにする
   const traits = toMap(
     asArray(traitsJson, 'traits.json').map((t, i) => parseTrait(t, `traits.json[${i}]`)),
@@ -322,5 +367,5 @@ export function loadGameData(): GameData {
     });
   }
 
-  return { battle, traits, units, enemies, stages };
+  return { battle, powerUps, traits, units, enemies, stages };
 }

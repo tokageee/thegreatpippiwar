@@ -94,6 +94,7 @@ JSON を書き換えて保存すれば、開発サーバーの画面にすぐ反
 | `name` | ステージ名 |
 | `length` | 敵の城と自分の城のあいだの距離（400以上）。画面の横幅 1280px より長いと横スクロールになる |
 | `enemyCastleHp` | 敵の城のHP |
+| `clearXp` | クリアしたときにもらえる経験値（0以上の整数）。何度クリアしてももらえる |
 | `spawns` | 敵の出現ルールの一覧（下の表） |
 
 ### spawns の1件
@@ -120,6 +121,7 @@ JSON を書き換えて保存すれば、開発サーバーの画面にすぐ反
 | `cannon.chargeTime` | 城の大砲が溜まるまでの時間（秒） |
 | `cannon.damage` | 大砲が当たった敵に与えるダメージ（当たった敵は必ずノックバックする） |
 | `cannon.range` | 自分の城の前から、大砲がどこまで届くか（px） |
+| `unitLevel` | ユニットのレベル（強化画面で経験値を払って上げる）。下の表 |
 
 ### wallet.levels の1件
 | 項目 | 意味 |
@@ -127,3 +129,44 @@ JSON を書き換えて保存すれば、開発サーバーの画面にすぐ反
 | `max` | お金の上限 |
 | `perSecond` | 1秒あたりに増えるお金 |
 | `upgradeCost` | 次のレベルに上げる費用（最後のレベルには書かない） |
+
+### unitLevel（ユニットのレベル）
+| 項目 | 意味 | 制限 |
+|---|---|---|
+| `maxLevel` | 最大レベル | 1以上の整数 |
+| `statGrowth` | 1レベルごとに HP・攻撃力が元の値の何倍ぶん増えるか（`0.2` なら +20%） | 0以上 |
+| `costBase` | Lv.1 → Lv.2 に上げる経験値 | 0以上の整数 |
+| `costPerLevel` | レベルが1上がるごとに、次に上げる経験値がいくら増えるか | 0以上の整数 |
+
+- HP・攻撃力 ＝ 元の値 ×（1 ＋ `statGrowth` ×（レベル − 1））。小数点以下は四捨五入
+- 次のレベルに上げる経験値 ＝ `costBase` ＋ `costPerLevel` ×（今のレベル − 1）
+
+例：`{ "maxLevel": 10, "statGrowth": 0.2, "costBase": 200, "costPerLevel": 200 }`
+→ Lv.2 で 1.2倍、Lv.10 で 2.8倍。上げるのに必要な経験値は 200, 400, 600, …
+
+## powerups.json（城とお財布の強化）
+強化画面の「城とお財布」タブで、経験値を払ってレベルを上げる項目です。8つすべて必要です。
+
+| 項目 | 意味 | 制限 |
+|---|---|---|
+| `id` | 下の表のどれか | 重複不可 |
+| `name` | 画面に出す名前 | |
+| `description` | 何が良くなるかの説明 | |
+| `maxLevel` | 最大レベル | 1以上の整数 |
+| `perLevel` | 1レベルごとの倍率の増減（`0.1` なら +10%、`-0.05` なら −5%） | 最大レベルで倍率が 0 より大きいこと |
+| `costBase` | Lv.1 → Lv.2 に上げる経験値 | 0以上の整数 |
+| `costPerLevel` | レベルが1上がるごとに、次に上げる経験値がいくら増えるか | 0以上の整数 |
+
+- 効果の倍率 ＝ 1 ＋ `perLevel` ×（レベル − 1）
+- 次のレベルに上げる経験値 ＝ `costBase` ＋ `costPerLevel` ×（今のレベル − 1）
+
+| `id` | 倍率を掛けるもの |
+|---|---|
+| `cannonDamage` | 大砲のダメージ（`battle.json` の `cannon.damage`） |
+| `cannonRange` | 大砲の射程（`cannon.range`） |
+| `cannonCharge` | 大砲のチャージ時間（`cannon.chargeTime`）。`perLevel` をマイナスにすると短くなる |
+| `walletMax` | お金の上限（`wallet.levels` の各 `max`） |
+| `walletIncome` | お金の増える速さ（`wallet.levels` の各 `perSecond`） |
+| `killReward` | 敵を倒したときのお金（`enemies.json` の `reward`） |
+| `unitCooldown` | ユニットの再生産時間（`units.json` の `cooldown`）。`perLevel` をマイナスにすると短くなる |
+| `xpGain` | クリアでもらえる経験値（`stages.json` の `clearXp`） |

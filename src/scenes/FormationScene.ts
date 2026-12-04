@@ -3,6 +3,7 @@ import { GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { loadGameData } from '../data/loader';
 import type { GameData, UnitData } from '../data/types';
 import { MAX_LINEUP, getLineup, ownedUnitIds, setLineup } from '../meta/lineup';
+import { getLevel, unitAtLevel } from '../meta/upgrade';
 import { fitText } from '../ui/fitText';
 import { showError } from '../ui/showError';
 import { strongAgainstHint } from '../ui/unitInfo';
@@ -134,18 +135,29 @@ export class FormationScene extends Phaser.Scene {
     picked = false,
   ): void {
     const cx = x + CARD_WIDTH / 2;
+    // 強化画面で上げたレベルの能力を見せる
+    const level = getLevel(unit.id);
+    const stats = unitAtLevel(unit, level, this.gameData.battle.unitLevel);
     const bg = this.add
       .rectangle(x, y, CARD_WIDTH, CARD_HEIGHT, color)
       .setOrigin(0, 0)
       .setStrokeStyle(3, 0x000000);
     const lines: [number, string, Phaser.Types.GameObjects.Text.TextStyle][] = [
       [24, unit.name, { fontSize: '20px', color: '#000000' }],
-      [49, `HP ${unit.hp}　攻撃 ${unit.attack}`, { fontSize: '14px', color: '#374151' }],
+      [49, `HP ${stats.hp}　攻撃 ${stats.attack}`, { fontSize: '14px', color: '#374151' }],
       [68, `射程 ${unit.range}${unit.areaAttack ? '（範囲）' : ''}`, { fontSize: '14px', color: '#374151' }],
       [111, `${unit.cost}`, { fontSize: '22px', color: '#b45309', fontStyle: 'bold' }],
     ];
     const hint = strongAgainstHint(unit, this.gameData.traits);
     if (hint) lines.push([88, hint.text, { fontSize: '12px', color: hint.color, fontStyle: 'bold' }]);
+    // レベルは名前に重ならないよう左下に
+    this.add
+      .text(x + 8, y + CARD_HEIGHT - 6, `Lv.${level}`, {
+        fontSize: '15px',
+        color: '#1d4ed8',
+        fontStyle: 'bold',
+      })
+      .setOrigin(0, 1);
     for (const [dy, text, style] of lines) {
       fitText(this.add.text(cx, y + dy, text, style).setOrigin(0.5), CARD_TEXT_WIDTH);
     }
