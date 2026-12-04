@@ -53,17 +53,22 @@ JSON を書き換えて保存すれば、開発サーバーの画面にすぐ反
 | `startTime` | バトル開始から何秒後に最初の1体を出すか |
 | `count` | 何体出すか |
 | `interval` | 何秒おきに出すか |
+| `castleHpBelow` | 省略可。敵の城のHPがこの割合（%）以下になってから出し始める。このときの `startTime` は「条件を満たしてから何秒後か」（ボスの登場などに使う） |
 
 例：`{ "enemyId": "grunt", "startTime": 2, "count": 10, "interval": 5 }`
 → 2秒後から5秒おきに「grunt」を10体出す。
 
+例：`{ "enemyId": "brute", "startTime": 0, "count": 1, "interval": 0, "castleHpBelow": 50 }`
+→ 敵の城のHPが50%以下になったら、すぐに「brute」を1体出す。
+
 ## battle.json（バトル全体の設定）
 | 項目 | 意味 |
 |---|---|
+| `playerCastleHp` | 自分の城のHP |
 | `wallet.startMoney` | バトル開始時のお金 |
 | `wallet.max` | お金の上限（#16 でレベルアップできるようにする予定） |
 | `wallet.perSecond` | 1秒あたりに増えるお金 |
 
 ## 今後増える項目
-範囲攻撃（#13）、特殊能力（#14）、属性の相性（#15）、ボスの出現条件（#10）などは、
+範囲攻撃（#13）、特殊能力（#14）、属性の相性（#15）などは、
 それぞれの Issue でこの形式に項目を足していきます。

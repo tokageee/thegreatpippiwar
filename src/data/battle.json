@@ -1,4 +1,5 @@
 {
+  "playerCastleHp": 1500,
   "wallet": {
     "startMoney": 0,
     "max": 1000,

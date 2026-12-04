@@ -6,7 +6,8 @@
     "enemyCastleHp": 1000,
     "spawns": [
       { "enemyId": "grunt", "startTime": 2, "count": 10, "interval": 5 },
-      { "enemyId": "brute", "startTime": 30, "count": 2, "interval": 20 }
+      { "enemyId": "grunt", "startTime": 40, "count": 20, "interval": 4 },
+      { "enemyId": "brute", "startTime": 0, "count": 1, "interval": 0, "castleHpBelow": 50 }
     ]
   }
 ]

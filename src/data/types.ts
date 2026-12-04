@@ -50,6 +50,11 @@ export interface SpawnData {
   count: number;
   /** 何秒おきに出すか（count が 1 なら使わない） */
   interval: number;
+  /**
+   * 省略可。指定すると、敵の城のHPがこの割合（%）以下になってから出現を始める。
+   * そのときの startTime は「条件を満たしてから何秒後か」になる（ボスの登場などに使う）
+   */
+  castleHpBelow?: number;
 }
 
 /** ステージ */
@@ -66,6 +71,8 @@ export interface StageData {
 
 /** バトル全体の設定（battle.json） */
 export interface BattleConfig {
+  /** 自分の城のHP */
+  playerCastleHp: number;
   /** お金 */
   wallet: {
     /** バトル開始時のお金 */
